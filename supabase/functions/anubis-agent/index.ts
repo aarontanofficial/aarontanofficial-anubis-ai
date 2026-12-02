@@ -29,9 +29,13 @@ async function githubRequest(path: string, token: string) {
   return data;
 }
 function parseRepoUrl(value: string) {
-  const match = value.match(/github\\.com\\/([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)/i);
-  if (!match) return null;
-  return { owner: match[1], name: match[2].replace(/\\.git$/i, "") };
+  try {
+    const parsed = new URL(value);
+    if (parsed.hostname.toLowerCase() !== "github.com") return null;
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts.length < 2) return null;
+    return { owner: parts[0], name: parts[1].replace(/\.git$/i, "") };
+  } catch { return null; }
 }
 
 Deno.serve(async (req: Request) => {
@@ -120,10 +124,11 @@ Deno.serve(async (req: Request) => {
   }
   const history: ChatMessage[] = (Array.isArray(body.history) ? body.history : [])
     .slice(-8).map((m) => ({ role: m.role === "assistant" ? "assistant" as const : "user" as const, content: String(m.text ?? "").slice(0, 4000) })).filter((m) => m.content);
-  const persisted = (recent ?? []).reverse().map((m: any) => ({ role: m.role, parts: [{ text: String(m.content).slice(0, 4000) }] }));
+  const persisted = (recent ?? []).reverse().map((m: any) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content).slice(0, 4000) }] }));
+  const suppliedHistory = persisted.length ? [] : history.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
   const contents = [
     ...persisted,
-    ...history.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+    ...suppliedHistory,
     { role: "user", parts: [{ text: message }] },
   ];
   const context = {
