@@ -1,19 +1,137 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowUp, AudioLines, BrainCircuit, Check, ChevronDown, CircleHelp, Command, FileText, Github, LayoutDashboard, LockKeyhole, Mic, MicOff, Radio, Settings2, ShieldCheck, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Activity, ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Github, LayoutDashboard, LockKeyhole, Mic, MicOff, Plus, Radio, RefreshCw, Settings2, ShieldCheck, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
 import { supabase, isConfigured } from './lib/supabase';
+
 type Message={role:'user'|'assistant';text:string};
-const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. I can help you understand your projects, prepare reports, and carry out approved actions. Connect your workspace to begin."}];
+type Project={id:string;name:string;description?:string|null;repository_url?:string|null;status:string;source_type:string};
+type Reminder={id:string;title:string;due_at?:string|null;status:string;recurrence:string};
+type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
+const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Gemini is online. Connect a GitHub repository and I can prepare read-only project reports. I will ask before sensitive changes."}];
+
 export default function App(){
- const [messages,setMessages]=useState<Message[]>(starter); const [input,setInput]=useState(''); const [listening,setListening]=useState(false); const [busy,setBusy]=useState(false); const [voice,setVoice]=useState(true); const [autonomy]=useState('Balanced'); const [status,setStatus]=useState(isConfigured?'Supabase configured':'Setup required'); const [email,setEmail]=useState(''); const [authBusy,setAuthBusy]=useState(false); const [authNote,setAuthNote]=useState(''); const bottom=useRef<HTMLDivElement>(null); const recognition=useRef<any>(null);
+ const [messages,setMessages]=useState<Message[]>(starter);
+ const [input,setInput]=useState('');
+ const [listening,setListening]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [voice,setVoice]=useState(true);
+ const [autonomy]=useState('Balanced');
+ const [status,setStatus]=useState(isConfigured?'Checking workspace…':'Setup required');
+ const [email,setEmail]=useState('');
+ const [authBusy,setAuthBusy]=useState(false);
+ const [authNote,setAuthNote]=useState('');
+ const [projects,setProjects]=useState<Project[]>([]);
+ const [reminders,setReminders]=useState<Reminder[]>([]);
+ const [actions,setActions]=useState<ActionRequest[]>([]);
+ const [repoUrl,setRepoUrl]=useState('');
+ const [projectBusy,setProjectBusy]=useState(false);
+ const [projectNote,setProjectNote]=useState('');
+ const [reminderTitle,setReminderTitle]=useState('');
+ const [reminderDue,setReminderDue]=useState('');
+ const [reminderBusy,setReminderBusy]=useState(false);
+ const [reminderNote,setReminderNote]=useState('');
+ const [activePanel,setActivePanel]=useState('overview');
+ const bottom=useRef<HTMLDivElement>(null);
+ const recognition=useRef<any>(null);
+
+ const loadWorkspace=async()=>{
+  if(!supabase)return;
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session){setStatus('Signed out');return;}
+  setStatus('Workspace connected');
+  const [p,r,a,m]=await Promise.all([
+   supabase.from('projects').select('id,name,description,repository_url,status,source_type').order('updated_at',{ascending:false}),
+   supabase.from('reminders').select('id,title,due_at,status,recurrence').eq('status','active').order('due_at',{ascending:true}).limit(20),
+   supabase.from('action_requests').select('id,summary,status,risk_level,created_at').order('created_at',{ascending:false}).limit(10),
+   supabase.from('conversation_messages').select('role,content').order('created_at',{ascending:false}).limit(50)
+  ]);
+  if(p.data)setProjects(p.data as Project[]);
+  if(r.data)setReminders(r.data as Reminder[]);
+  if(a.data)setActions(a.data as ActionRequest[]);
+  if(m.data?.length)setMessages(m.data.reverse().map((x:any)=>({role:x.role,text:x.content})) as Message[]);
+ };
  useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'});},[messages]);
- useEffect(()=>{if(!supabase)return; supabase.auth.getSession().then(({data})=>setStatus(data.session?'Workspace connected':'Signed out')); const {data}=supabase.auth.onAuthStateChange((_e,s)=>setStatus(s?'Workspace connected':'Signed out')); return ()=>data.subscription.unsubscribe();},[]);
- const signIn=async()=>{if(!supabase||!email.trim())return;setAuthBusy(true);setAuthNote('');const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:window.location.origin}});setAuthNote(error?error.message:'Magic link sent. Check your email to sign in.');setAuthBusy(false);};
- const speak=(text:string)=>{if(!voice||!('speechSynthesis'in window))return; window.speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=.95;window.speechSynthesis.speak(u);};
- const send=async(text=input)=>{const q=text.trim();if(!q||busy)return;setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);try{let answer='I have received your request. The project intelligence and action connectors are being configured. Once connected, I will inspect the relevant sources, prepare a plan, and request approval for sensitive changes.'; if(supabase){const {data:{session}}=await supabase.auth.getSession(); if(session){const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{message:q,history:messages.slice(-8)}});if(error)throw error;if(data?.reply)answer=data.reply;}} setMessages(m=>[...m,{role:'assistant',text:answer}]);speak(answer);}catch(e){const msg=e instanceof Error?e.message:'Unexpected error';setMessages(m=>[...m,{role:'assistant',text:'I could not reach the ANUBIS service: '+msg+'. Check the backend configuration and try again.'}]);}finally{setBusy(false);}};
- const startVoice=()=>{const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;if(!SR){setMessages(m=>[...m,{role:'assistant',text:'Speech recognition is not available in this browser. Try a current version of Chrome or Edge.'}]);return;}const r=new SR();recognition.current=r;r.lang='en-US';r.interimResults=false;r.onresult=(e:any)=>{setListening(false);send(e.results[0][0].transcript);};r.onerror=()=>setListening(false);r.onend=()=>setListening(false);r.start();setListening(true);};
- return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Sign in to <em>ANUBIS</em></h2><p>Use your email to receive a secure sign-in link.</p><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><button className="authsubmit" onClick={signIn} disabled={authBusy||!email.trim()}>{authBusy?'Sending…':'Send sign-in link'}</button>{authNote&&<small className="authnote">{authNote}</small>}</div></div>}<div className="shell"><aside className="sidebar"><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div><div className="navlabel">WORKSPACE</div><button className="nav active"><LayoutDashboard size={17}/> Overview</button><button className="nav"><BrainCircuit size={17}/> Project intelligence</button><button className="nav"><Command size={17}/> Action center</button><button className="nav"><FileText size={17}/> Reports</button><div className="navlabel spaced">CONNECTED SOURCES</div><div className="source"><Github size={17}/><span>GitHub</span><i>Not connected</i></div><div className="source"><Zap size={17}/><span>Supabase</span><i>{isConfigured?'Configured':'Pending'}</i></div><div className="sidebarbottom"><div className="security"><ShieldCheck size={17}/><div><b>Balanced autonomy</b><small>Approval for sensitive actions</small></div></div><button className="nav"><Settings2 size={17}/> Settings</button><div className="profile"><div className="avatar">A</div><div><b>ANUBIS Operator</b><small>{status}</small></div><ChevronDown size={15}/></div></div></aside>
- <main className="main"><header><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> PERSONAL AI AGENT</div><h1>Good day. <em>What can I do for you?</em></h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
- <section className="metrics"><div className="metric"><span>AGENT STATUS</span><b><i className="dot green"/> Ready</b><small>Core interface active</small></div><div className="metric"><span>PROJECT SOURCES</span><b>0 connected</b><small>Connect GitHub to begin</small></div><div className="metric"><span>PERMISSION MODEL</span><b>Balanced</b><small>Confirm high-impact actions</small></div><div className="metric"><span>AI SERVICE</span><b>{isConfigured?'Backend pending':'Not configured'}</b><small>Credentials stay server-side</small></div></section>
- <section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Natural language interface · Voice enabled</small></div><span className="live"><i className="dot green"/> LIVE</span></div><div className="messages">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><p>{m.text}</p></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}<div ref={bottom}/></div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Connected data is permission-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
- <div className="rightcol"><div className="card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div><div className="card"><div className="cardhead"><b>PROJECT CONNECTIONS</b><Activity size={16}/></div><div className="connectrow"><div className="connecticon"><Github size={18}/></div><div><b>GitHub</b><small>Repositories, commits, issues</small></div><span className="pending">PENDING</span></div><div className="connectrow"><div className="connecticon"><Zap size={18}/></div><div><b>Supabase</b><small>Project data and activity</small></div><span className="pending">PENDING</span></div><p className="hint">Connections will be authorized individually. ANUBIS will only access repositories and data you approve.</p></div><div className="card autonomycard"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>May execute when requested</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require your confirmation</small></div></div></div><div className="footnote"><LockKeyhole size={12}/> No secrets are stored in the browser.</div></div></section><footer>ANUBIS AI <span>BUILD 0.1.0 · FOUNDATION</span><span className="footerstatus"><i className="dot green"/> LOCAL INTERFACE READY</span></footer></main></div></>;
+ useEffect(()=>{
+  if(!supabase)return;
+  supabase.auth.getSession().then(({data})=>{if(data.session)loadWorkspace();else setStatus('Signed out');});
+  const {data}=supabase.auth.onAuthStateChange((_e,s)=>{if(s)void loadWorkspace();else{setStatus('Signed out');setProjects([]);setReminders([]);setActions([]);setMessages(starter);}});
+  return ()=>data.subscription.unsubscribe();
+ },[]);
+ const signIn=async()=>{
+  if(!supabase||!email.trim())return;
+  setAuthBusy(true);setAuthNote('');
+  const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:window.location.origin}});
+  setAuthNote(error?error.message:'Magic link sent. Check your email to sign in.');
+  setAuthBusy(false);
+ };
+ const speak=(text:string)=>{
+  if(!voice||!('speechSynthesis'in window))return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=.95;window.speechSynthesis.speak(u);
+ };
+ const send=async(text=input)=>{
+  const q=text.trim();if(!q||busy)return;
+  setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
+  try{
+   if(!supabase)throw new Error('Supabase is not configured.');
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session)throw new Error('Sign in to use ANUBIS.');
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{message:q,history:messages.slice(-8)}});
+   if(error)throw error;
+   if(data?.error)throw new Error(data.error);
+   if(!data?.reply)throw new Error('ANUBIS returned an empty response.');
+   setMessages(m=>[...m,{role:'assistant',text:data.reply}]);speak(data.reply);
+  }catch(e){
+   const msg=e instanceof Error?e.message:'Unexpected error';
+   setMessages(m=>[...m,{role:'assistant',text:'I could not complete that request: '+msg}]);
+  }finally{setBusy(false);}
+ };
+ const addProject=async()=>{
+  if(!repoUrl.trim()||!supabase||projectBusy)return;
+  setProjectBusy(true);setProjectNote('');
+  try{
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{action:'add_project',repository_url:repoUrl.trim()}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   setProjectNote('Repository connected: '+data.project.name);setRepoUrl('');await loadWorkspace();
+  }catch(e){setProjectNote(e instanceof Error?e.message:'Could not connect repository.');}
+  finally{setProjectBusy(false);}
+ };
+ const addReminder=async()=>{
+  if(!reminderTitle.trim()||!supabase||reminderBusy)return;
+  setReminderBusy(true);setReminderNote('');
+  try{
+   const due=reminderDue?new Date(reminderDue).toISOString():null;
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{action:'create_reminder',title:reminderTitle.trim(),due_at:due}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   setReminderTitle('');setReminderDue('');setReminderNote('Reminder saved.');await loadWorkspace();
+  }catch(e){setReminderNote(e instanceof Error?e.message:'Could not save reminder.');}
+  finally{setReminderBusy(false);}
+ };
+ const startVoice=()=>{
+  const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
+  if(!SR){setMessages(m=>[...m,{role:'assistant',text:'Speech recognition is not available in this browser. Try a current version of Chrome or Edge.'}]);return;}
+  const r=new SR();recognition.current=r;r.lang='en-US';r.interimResults=false;
+  r.onresult=(e:any)=>{setListening(false);send(e.results[0][0].transcript);};
+  r.onerror=()=>setListening(false);r.onend=()=>setListening(false);r.start();setListening(true);
+ };
+ const requestReport=()=>send('Prepare a current report across all my registered projects. Include project status, recent GitHub activity where connected, open issues, reminders and any access limitations.');
+ return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Sign in to <em>ANUBIS</em></h2><p>Use your email to receive a secure sign-in link.</p><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><button className="authsubmit" onClick={signIn} disabled={authBusy||!email.trim()}>{authBusy?'Sending…':'Send sign-in link'}</button>{authNote&&<small className="authnote">{authNote}</small>}</div></div>}
+ <div className="shell"><aside className="sidebar"><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
+ <div className="navlabel">WORKSPACE</div>
+ <button className={'nav '+(activePanel==='overview'?'active':'')} onClick={()=>setActivePanel('overview')}><LayoutDashboard size={17}/> Overview</button>
+ <button className={'nav '+(activePanel==='projects'?'active':'')} onClick={()=>setActivePanel('projects')}><BrainCircuit size={17}/> Project intelligence</button>
+ <button className={'nav '+(activePanel==='actions'?'active':'')} onClick={()=>setActivePanel('actions')}><Command size={17}/> Action center</button>
+ <button className={'nav '+(activePanel==='reports'?'active':'')} onClick={()=>{setActivePanel('reports');requestReport();}}><FileText size={17}/> Reports</button>
+ <div className="navlabel spaced">CONNECTED SOURCES</div><div className="source"><Github size={17}/><span>GitHub</span><i>{projects.some(p=>p.source_type==='github')?'Connected':'Not connected'}</i></div><div className="source"><Zap size={17}/><span>Supabase</span><i>{isConfigured?'Connected':'Pending'}</i></div>
+ <div className="sidebarbottom"><div className="security"><ShieldCheck size={17}/><div><b>Balanced autonomy</b><small>Approval for sensitive actions</small></div></div><button className="nav" onClick={()=>setVoice(v=>!v)}>{voice?<Volume2 size={17}/>:<VolumeX size={17}/>} Voice {voice?'on':'off'}</button><button className="nav" onClick={()=>{void supabase?.auth.signOut();}}><Settings2 size={17}/> Sign out</button><div className="profile"><div className="avatar">A</div><div><b>ANUBIS Operator</b><small>{status}</small></div><ChevronDown size={15}/></div></div></aside>
+ <main className="main"><header><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GEMINI PERSONAL AI</div><h1>Good day. <em>What can I do for you?</em></h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
+ <section className="metrics"><div className="metric"><span>AGENT STATUS</span><b><i className="dot green"/> Ready</b><small>Authenticated cloud assistant</small></div><div className="metric"><span>REGISTERED PROJECTS</span><b>{projects.length} projects</b><small>GitHub read-only intelligence</small></div><div className="metric"><span>PENDING ACTIONS</span><b>{actions.filter(a=>a.status==='pending'||a.status==='awaiting_approval').length}</b><small>Nothing executes without approval</small></div><div className="metric"><span>AI SERVICE</span><b>Gemini</b><small>Server-side API key</small></div></section>
+ <section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Persistent chat · Voice input and spoken responses</small></div><span className="live"><i className="dot green"/> LIVE</span></div><div className="messages">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><p>{m.text}</p></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}<div ref={bottom}/></div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Workspace data is account-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
+ <div className="rightcol">
+ <div className="card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Register repositories you want ANUBIS to inspect. GitHub access is read-only.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button>{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div>{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}</div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered</small>}</div>
+ <div className="card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
+ <div className="card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
+ <div className="card autonomycard"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
+ <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
+ <section className="belowgrid"><div className="card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div>{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. ANUBIS currently supports read-only GitHub intelligence; write execution is intentionally locked until the approval executor is installed.</p>}</div><div className="card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Gemini chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
+ <footer>ANUBIS AI <span>BUILD 0.2.0 · PROJECT INTELLIGENCE</span><span className="footerstatus"><i className="dot green"/> CLOUD SERVICE ACTIVE</span></footer></main></div></>;
 }
