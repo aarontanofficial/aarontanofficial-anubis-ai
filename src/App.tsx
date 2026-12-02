@@ -22,6 +22,10 @@ export default function App(){
  const [projects,setProjects]=useState<Project[]>([]);
  const [reminders,setReminders]=useState<Reminder[]>([]);
  const [actions,setActions]=useState<ActionRequest[]>([]);
+ const [actionSummary,setActionSummary]=useState('');
+ const [actionRisk,setActionRisk]=useState('sensitive');
+ const [actionBusy,setActionBusy]=useState(false);
+ const [actionNote,setActionNote]=useState('');
  const [repoUrl,setRepoUrl]=useState('');
  const [projectBusy,setProjectBusy]=useState(false);
  const [projectNote,setProjectNote]=useState('');
@@ -113,6 +117,17 @@ export default function App(){
   r.onresult=(e:any)=>{setListening(false);send(e.results[0][0].transcript);};
   r.onerror=()=>setListening(false);r.onend=()=>setListening(false);r.start();setListening(true);
  };
+
+ const addActionRequest=async()=>{
+  if(!actionSummary.trim()||!supabase||actionBusy)return;
+  setActionBusy(true);setActionNote('');
+  try{
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{action:'request_action',summary:actionSummary.trim(),risk_level:actionRisk,action_type:'user_requested_change',payload:{requested_from:'ANUBIS dashboard'}}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   setActionSummary('');setActionNote('Request added to the audit queue. It has not been executed.');await loadWorkspace();
+  }catch(e){setActionNote(e instanceof Error?e.message:'Could not queue request.');}
+  finally{setActionBusy(false);}
+ };
  const requestReport=()=>send('Prepare a current report across all my registered projects. Include project status, recent GitHub activity where connected, open issues, reminders and any access limitations.');
  return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Sign in to <em>ANUBIS</em></h2><p>Use your email to receive a secure sign-in link.</p><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><button className="authsubmit" onClick={signIn} disabled={authBusy||!email.trim()}>{authBusy?'Sending…':'Send sign-in link'}</button>{authNote&&<small className="authnote">{authNote}</small>}</div></div>}
  <div className="shell"><aside className="sidebar"><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
@@ -132,6 +147,6 @@ export default function App(){
  <div className="card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
- <section className="belowgrid"><div className="card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div>{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. ANUBIS currently supports read-only GitHub intelligence; write execution is intentionally locked until the approval executor is installed.</p>}</div><div className="card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Gemini chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
+ <section className="belowgrid"><div className="card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div><input className="compactinput" value={actionSummary} onChange={e=>setActionSummary(e.target.value)} placeholder="Describe a change to queue for review"/><select className="compactinput" value={actionRisk} onChange={e=>setActionRisk(e.target.value)}><option value="routine">Routine</option><option value="sensitive">Sensitive</option><option value="high_impact">High impact</option></select><button className="wideaction" onClick={addActionRequest} disabled={actionBusy||!actionSummary.trim()}><Plus size={14}/>{actionBusy?'Queueing…':'Queue for review'}</button>{actionNote&&<small className="formnote">{actionNote}</small>}{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. Requests are recorded for review only; this release does not execute write actions.</p>}</div><div className="card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Gemini chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
  <footer>ANUBIS AI <span>BUILD 0.2.0 · PROJECT INTELLIGENCE</span><span className="footerstatus"><i className="dot green"/> CLOUD SERVICE ACTIVE</span></footer></main></div></>;
 }
