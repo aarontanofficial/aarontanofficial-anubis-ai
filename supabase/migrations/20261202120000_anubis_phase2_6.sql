@@ -30,7 +30,11 @@ create table if not exists public.reminders (
 alter table public.reminders enable row level security;
 drop policy if exists "reminder owner access" on public.reminders;
 create policy "reminder owner access" on public.reminders for all to authenticated using ((select auth.uid()) = owner_id) with check ((select auth.uid()) = owner_id);
+
+drop policy if exists "audit owner insert" on public.audit_events;
+create policy "audit owner insert" on public.audit_events for insert to authenticated with check ((select auth.uid()) = owner_id);
+grant insert on public.audit_events to authenticated;
 grant select, insert, update, delete on public.reminders to authenticated;
 
 create unique index if not exists projects_owner_external_id_uidx
-on public.projects(owner_id, external_id) where external_id is not null;
+on public.projects(owner_id, external_id);
