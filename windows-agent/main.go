@@ -29,11 +29,14 @@ func workspace() string {
 	return filepath.Join(home, "Documents", "ANUBIS Workspace")
 }
 func safePath(rel string) (string, error) {
-	root, err := filepath.Abs(workspace()); if err != nil { return "", err }
+	root, err := filepath.Abs(workspace()); if err != nil { return "", err }; if resolved, e := filepath.EvalSymlinks(root); e == nil { root = resolved }
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if clean == "." { clean = "" }
 	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(os.PathSeparator)) { return "", errors.New("path must stay inside the ANUBIS workspace") }
 	full, err := filepath.Abs(filepath.Join(root, clean)); if err != nil { return "", err }
+	// Reject existing symlink components so a workspace link cannot escape the sandbox.
+	current := root
+	for _, part := range strings.Split(clean, string(os.PathSeparator)) { if part == "" { continue }; current = filepath.Join(current, part); if info, e := os.Lstat(current); e == nil && info.Mode()&os.ModeSymlink != 0 { return "", errors.New("symbolic links are not allowed in the workspace") } }
 	relative, err := filepath.Rel(root, full); if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(os.PathSeparator)) { return "", errors.New("path escapes the ANUBIS workspace") }
 	return full, nil
 }
