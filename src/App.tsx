@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Github, LayoutDashboard, LockKeyhole, Mic, MicOff, Plus, Radio, RefreshCw, Settings2, ShieldCheck, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
+import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Github, LayoutDashboard, LockKeyhole, Mic, MicOff, Plus, Radio, RefreshCw, Settings2, ShieldCheck, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
 import { supabase, isConfigured } from './lib/supabase';
 
 type Message={role:'user'|'assistant';text:string};
@@ -59,7 +59,7 @@ export default function App(){
  const signIn=async()=>{
   if(!supabase||!email.trim())return;
   setAuthBusy(true);setAuthNote('');
-  const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:window.location.origin}});
+  const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:window.location.href.split('#')[0]}});
   setAuthNote(error?error.message:'Magic link sent. Check your email to sign in.');
   setAuthBusy(false);
  };
