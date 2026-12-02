@@ -49,7 +49,7 @@ Deno.serve(async (req: Request) => {
   const { data: { user }, error: authError } = await db.auth.getUser();
   if (authError || !user) return json({ error: "Your session is invalid or expired." }, 401);
 
-  let body: { message?: string; history?: Array<{ role: string; text: string }>; action?: string; repository_url?: string; title?: string; details?: string; due_at?: string | null; recurrence?: string };
+  let body: { message?: string; history?: Array<{ role: string; text: string }>; action?: string; repository_url?: string; title?: string; details?: string; due_at?: string | null; recurrence?: string; summary?: string; action_type?: string; target?: string; risk_level?: string; payload?: Record<string, unknown> };
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON request." }, 400); }
 
   if (body.action === "add_project") {
@@ -81,6 +81,25 @@ Deno.serve(async (req: Request) => {
     } catch (e) { return json({ error: e instanceof Error ? e.message : "GitHub request failed." }, 502); }
   }
 
+
+  if (body.action === "request_action") {
+    const summary = String(body.summary ?? "").trim();
+    if (!summary || summary.length > 500) return json({ error: "Action summary must contain 1–500 characters." }, 400);
+    const risk = ["routine", "sensitive", "high_impact"].includes(String(body.risk_level)) ? String(body.risk_level) : "sensitive";
+    const { data, error } = await db.from("action_requests").insert({
+      owner_id: user.id,
+      action_type: String(body.action_type ?? "manual_request").slice(0, 80),
+      target: String(body.target ?? "").slice(0, 500) || null,
+      summary,
+      payload: body.payload && typeof body.payload === "object" ? body.payload : {},
+      risk_level: risk,
+      status: "pending",
+    }).select("id,summary,status,risk_level,created_at").single();
+    if (error) return json({ error: error.message }, 400);
+    await db.from("audit_events").insert({ owner_id: user.id, action_request_id: data.id, event_type: "action.requested", details: { summary, risk_level: risk } });
+    return json({ action_request: data, queued: true, execution: "not_enabled" });
+  }
+
   if (body.action === "create_reminder") {
     const title = String(body.title ?? "").trim();
     if (!title || title.length > 240) return json({ error: "Reminder title must contain 1–240 characters." }, 400);
@@ -102,7 +121,7 @@ Deno.serve(async (req: Request) => {
     db.from("conversation_messages").select("role,content").order("created_at", { ascending: false }).limit(12),
   ]);
   const token = Deno.env.get("GITHUB_TOKEN");
-  const githubMention = /github|repository|repo|commit|pull request|issue/i.test(message);
+  const githubMention = /github|repository|repo|commit|pull request|issue|project|report|status/i.test(message);
   let githubContext: unknown = null;
   let githubStatus = token ? "configured" : "not_configured";
   if (token && githubMention) {
