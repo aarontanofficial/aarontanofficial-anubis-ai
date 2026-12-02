@@ -7,8 +7,11 @@ create table if not exists public.conversation_messages (
   created_at timestamptz not null default now()
 );
 alter table public.conversation_messages enable row level security;
+drop policy if exists "conversation owner read" on public.conversation_messages;
 create policy "conversation owner read" on public.conversation_messages for select to authenticated using ((select auth.uid()) = owner_id);
+drop policy if exists "conversation owner insert" on public.conversation_messages;
 create policy "conversation owner insert" on public.conversation_messages for insert to authenticated with check ((select auth.uid()) = owner_id);
+drop policy if exists "conversation owner delete" on public.conversation_messages;
 create policy "conversation owner delete" on public.conversation_messages for delete to authenticated using ((select auth.uid()) = owner_id);
 grant select, insert, delete on public.conversation_messages to authenticated;
 
@@ -25,6 +28,7 @@ create table if not exists public.reminders (
   updated_at timestamptz not null default now()
 );
 alter table public.reminders enable row level security;
+drop policy if exists "reminder owner access" on public.reminders;
 create policy "reminder owner access" on public.reminders for all to authenticated using ((select auth.uid()) = owner_id) with check ((select auth.uid()) = owner_id);
 grant select, insert, update, delete on public.reminders to authenticated;
 
