@@ -6,7 +6,7 @@ type Message={role:'user'|'assistant';text:string};
 type Project={id:string;name:string;description?:string|null;repository_url?:string|null;status:string;source_type:string};
 type Reminder={id:string;title:string;due_at?:string|null;status:string;recurrence:string};
 type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
-const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I will request approval before sensitive changes. I will ask before sensitive changes."}];
+const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I can research, report, and prepare changes while keeping sensitive operations behind your approval."}];
 
 export default function App(){
  const [messages,setMessages]=useState<Message[]>(starter);
@@ -133,7 +133,7 @@ export default function App(){
    const records=repos.map((r:any)=>({owner_id:session.user.id,name:r.full_name,description:r.description??null,source_type:'github',external_id:String(r.id),repository_url:r.html_url,status:r.archived?'archived':'active'}));
    const {error:saveError}=await supabase.from('projects').upsert(records,{onConflict:'owner_id,external_id'});
    if(saveError)throw saveError;
-   setDiscoveryNote('Discovered and registered '+repos.length+' repositories.');
+   setDiscoveryNote(data?.complete===false?'Registered the first '+repos.length+' repositories. GitHub returned the discovery safety limit; run discovery again later or narrow the list.':'Discovered and registered '+repos.length+' repositories.');
    await loadWorkspace();
   }catch(e){setDiscoveryNote(e instanceof Error?e.message:'Repository discovery failed.');}
   finally{setDiscovering(false);}

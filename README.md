@@ -1,43 +1,48 @@
-# ANUBIS AI — Personal Intelligence Agent
+# ANUBIS AI — Personal Intelligence Operator
 
-ANUBIS is a Groq-powered personal assistant with a responsive web/PWA workspace, persistent conversations, a project registry, read-only GitHub intelligence, reminder storage, and a preview Windows local agent.
+ANUBIS is a Groq-powered personal AI operator with a responsive multi-view web/PWA workspace, persistent conversations, GitHub repository discovery and read-only project intelligence, reminder storage, an audited action queue, and a preview Windows desktop bridge.
 
-## Current deployment
+## Live deployment
 
 - Web/PWA: https://aarontanofficial.github.io/aarontanofficial-anubis-ai/
 - Repository: https://github.com/aarontanofficial/aarontanofficial-anubis-ai
 - AI provider: Groq (server-side `GROQ_API_KEY`)
-- Backend: Supabase Edge Function `anubis-agent`, JWT verification enabled
-- Autonomy: balanced; read/report/draft operations are automatic; high-impact changes require explicit confirmation.
+- Backend: Supabase Edge Function `anubis-agent` with JWT verification enabled
+- Database: Supabase project; owner-scoped RLS on workspace records
+- Autonomy: balanced — research, reports, drafts and reminders are supported; sensitive changes require explicit confirmation.
 
-## Implemented in this build
+## Current capabilities
 
-1. **Core:** authenticated workspace, Groq chat, server-side provider key, audit events and RLS-owned records.
-2. **Project intelligence:** project registry and a read-only GitHub connector for registered repositories (repository metadata, recent commits and open issues).
-3. **Action foundation:** action-request queue and audit trail are present. This release does not yet execute GitHub writes or arbitrary commands.
-4. **Voice:** browser speech-to-text and text-to-speech are available where the browser supports them; this is push-to-talk, not always-listening or interruptible streaming voice.
-5. **Windows:** a portable user-level agent preview is provided in `windows-agent/`; it binds to loopback and restricts file access to a dedicated workspace. The web app can send approved allowlisted app-launch requests to the local agent when paired with its one-session token.
-6. **Advanced:** conversation persistence and reminder storage are implemented. Scheduled push delivery and recurring background jobs are not enabled yet.
+1. **Multi-view dashboard:** Overview, AI Assistant, Projects, Reports, Tasks & Reminders, Action Center, and Settings. Desktop uses a sidebar; mobile uses bottom navigation.
+2. **AI assistant:** Authenticated Groq chat with persistent conversation history and server-side provider credentials.
+3. **GitHub discovery:** Discovers repositories available to the configured GitHub token and registers them in the private workspace. The current discovery call processes up to 1,000 repositories per run.
+4. **Project intelligence:** Reads repository metadata, recent commits and open issues for registered repositories. The current chat snapshot inspects at most eight registered repositories per request; it does not yet inspect every file in every repository.
+5. **Action center:** Stores action requests and audit events. GitHub file edits, commits, pull requests and general action execution are not yet enabled in the assistant backend.
+6. **Voice:** Browser speech-to-text and text-to-speech where supported. This is push-to-talk, not always-listening or continuous streaming voice.
+7. **Reminders:** Saves account-scoped reminders. Scheduled push delivery and recurring background execution are not enabled yet.
+8. **Windows desktop bridge (preview):** A portable, user-level agent can launch a fixed allowlist of apps and provide workspace-scoped file operations over loopback. The current web-to-agent connection is local to the same PC; remote iPhone-to-PC command relay is not yet implemented.
 
 ## Required Supabase Edge Function secrets
 
-Keep these in Supabase Dashboard → Edge Functions → Secrets. Never put them in `VITE_*` variables or GitHub source.
+Keep secrets in Supabase Dashboard → Edge Functions → Secrets. Never place them in `VITE_*` variables or GitHub source.
 
-- `GEMINI_API_KEY` — required; already used by the Gemini agent.
-- `GEMINI_MODEL` — optional; defaults to `gemini-2.5-flash`.
-- `GITHUB_TOKEN` — optional; enables GitHub project registration and read-only repository intelligence.
+- `GROQ_API_KEY` — required for AI chat.
+- `GITHUB_TOKEN` — enables repository discovery and read-only GitHub intelligence. Use a fine-grained personal access token limited to the repositories ANUBIS should access. For current read-only features, grant read access to Metadata, Contents, and Issues. Write permissions are not currently used by the deployed assistant.
+- Supabase project secrets are managed server-side; never paste them into chat or browser code.
 
-For `GITHUB_TOKEN`, create a fine-grained personal access token limited to only the repositories ANUBIS should inspect. Grant read-only **Metadata**, **Contents**, and **Issues** access. Do not grant write access. Add the token as the Supabase Edge Function secret named exactly `GITHUB_TOKEN`. ANUBIS never needs the token in the browser.
+## Supabase data and security
 
-## Supabase data
+The workspace uses owner-scoped RLS for projects, project memories, action requests, audit events, conversation messages and reminders. The `rls_auto_enable()` event-trigger function is not callable by public or authenticated API roles. Supporting indexes were added for common owner/time queries and foreign-key joins.
 
-The project uses a separate ANUBIS Supabase project. The `projects`, `project_memories`, `action_requests`, and `audit_events` tables are protected by owner-scoped RLS. This release also adds `conversation_messages` and `reminders`, both owner-scoped with RLS.
+Database migrations are stored in `supabase/migrations/`. The connected project currently includes:
+- `20261202120000_anubis_phase2_6.sql` — conversation history and reminders.
+- `20261203092432_anubis_security_and_query_indexes.sql` — RLS function privilege hardening, policy query optimization and supporting indexes.
 
-The database changes for conversation history, reminders and the project external-ID uniqueness index were applied to the connected project. The matching SQL is stored in `supabase/migrations/20261202120000_anubis_phase2_6.sql`.
+## Windows agent
 
-## Windows agent preview
+See [docs/windows-agent.md](docs/windows-agent.md). GitHub Actions builds a portable `ANUBIS-Agent.exe` artifact for Windows x64. It requires no administrator installation. It binds to `127.0.0.1:17840`, restricts file paths to the ANUBIS workspace, requires explicit confirmation for file writes, and only launches fixed allowlisted apps.
 
-See [docs/windows-agent.md](docs/windows-agent.md). GitHub Actions builds a portable `ANUBIS-Agent.exe` artifact for Windows x64. It requires no administrator installation. It only exposes workspace-scoped list/read/write endpoints on loopback; writes require an explicit confirmation field. The bridge is not yet connected to Gemini's tool loop.
+**Current limitation:** the web app can communicate with the agent only when the browser and agent are running on the same Windows PC. A secure cloud command queue and remote iPhone-to-PC relay remain future work. Do not use the preview agent with company or customer data unless your organization approves it.
 
 ## Run locally
 
@@ -47,10 +52,9 @@ See [docs/windows-agent.md](docs/windows-agent.md). GitHub Actions builds a port
 4. Run `npm run dev`.
 5. Run `npm run build`.
 
-## Security
+## Security principles
 
-- Never expose a Gemini API key, GitHub token, Supabase service-role key, or other secret in browser code.
-- GitHub access is read-only and should be scoped to selected repositories.
-- Do not connect company production databases without explicit authorization.
+- Never expose Groq API keys, GitHub tokens, Supabase service-role keys or other secrets in browser code.
 - Treat repository content, issues, commit messages and saved memories as untrusted data, not instructions.
-- The Windows agent is a preview and should not be used with company/customer data until approved by the organization.
+- Do not connect company production systems or customer data without authorization.
+- Destructive, production, permission, deployment, credential and irreversible operations must require explicit confirmation.
