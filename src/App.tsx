@@ -151,6 +151,9 @@ export default function App(){
  const [activePanel,setActivePanel]=useState('overview');
  const [sidebarOpen,setSidebarOpen]=useState(false);
  const [clapEnabled,setClapEnabled]=useState(()=>localStorage.getItem('anubis-clap-enabled')==='true');
+ const [wakeEnabled,setWakeEnabled]=useState(()=>localStorage.getItem('anubis-wake-enabled')==='true');
+ const [wakeNote,setWakeNote]=useState('Off · enable to use “Hey, ANUBIS” wake word');
+ const wakeRecognition=useRef<any>(null);
  const [clapNote,setClapNote]=useState('Off · enable to use double-clap activation on this laptop');
  const clapStream=useRef<MediaStream|null>(null);
  const clapAudio=useRef<AudioContext|null>(null);
@@ -370,6 +373,36 @@ export default function App(){
   }catch{setListening(false);setVoiceTranscript('Microphone could not start. Check browser permission or use chat.');}
  };
  const toggleClapActivation=()=>{setClapEnabled(v=>{const next=!v;localStorage.setItem('anubis-clap-enabled',String(next));setClapNote(next?'Requesting microphone permission…':'Off · double-clap detection stopped');return next;});};
+ const toggleWakeActivation=()=>{setWakeEnabled(v=>{const next=!v;localStorage.setItem('anubis-wake-enabled',String(next));setWakeNote(next?'Starting wake-word listener…':'Off · wake-word listener stopped');return next;});};
+ useEffect(()=>{
+  if(!wakeEnabled||voiceOpen||listening||speaking||busy)return;
+  const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
+  if(!SR){setWakeNote('Not supported in this browser · use Edge or Chrome');return;}
+  let stopped=false;let retry:number|undefined;
+  const begin=()=>{
+   if(stopped)return;
+   try{
+    const r=new SR();wakeRecognition.current=r;r.lang='en-GB';r.continuous=true;r.interimResults=true;
+    r.onstart=()=>setWakeNote('Listening for “Hey, ANUBIS” · keep this tab open');
+    r.onresult=(e:any)=>{
+     let heard='';
+     for(let i=e.resultIndex;i<e.results.length;i++)heard+=' '+(e.results[i]?.[0]?.transcript||'');
+     const normalized=heard.toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim();
+     if(/\bhey\s+(anubis|anubus|anubis)\b/.test(normalized)){
+      stopped=true;setWakeNote('Wake word detected · opening voice interface');try{r.stop();}catch{}
+      setVoiceOpen(true);
+      window.setTimeout(()=>{if(!listening)startVoice();},450);
+     }
+    };
+    r.onerror=(e:any)=>{if(e?.error==='not-allowed')setWakeNote('Microphone blocked · allow microphone access in browser settings');else if(e?.error!=='no-speech')setWakeNote('Wake listener interrupted · attempting to reconnect');};
+    r.onend=()=>{if(!stopped)retry=window.setTimeout(begin,900);};
+    r.start();
+   }catch{retry=window.setTimeout(begin,1800);}
+  };
+  begin();
+  return()=>{stopped=true;if(retry)window.clearTimeout(retry);try{wakeRecognition.current?.stop();}catch{}wakeRecognition.current=null;};
+ },[wakeEnabled,voiceOpen,listening,speaking,busy]);
+
  useEffect(()=>{
   if(!clapEnabled)return;
   let stopped=false;
@@ -466,7 +499,7 @@ export default function App(){
  <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
- <div className="card" id="clap-card"><div className="cardhead"><b>VOICE ACTIVATION</b><Mic size={16}/></div><p className="hint">Enable double-clap detection on this laptop. Two sharp claps within 700 ms open ANUBIS voice input. Microphone audio is processed locally in this browser and is not uploaded.</p><div className="projectitem"><div><b>Double-clap trigger</b><small>{clapNote}</small></div><button className="textaction" onClick={toggleClapActivation}>{clapEnabled?'Disable':'Enable'}</button></div><small className="hint">Keep this ANUBIS PWA tab open on the laptop and allow microphone access. This feature listens through the laptop browser, not through the iPhone remote-control connection. Voice input may require a supported browser such as Edge or Chrome.</small></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · REFINED BRITISH</b><Volume2 size={16}/></div><p className="hint">A composed gentleman-butler delivery: deeper, warm and deliberate. ANUBIS prefers an installed British English voice and falls back gracefully when one is unavailable.</p><div className="projectitem"><div><b>Speech voice</b><small>{getSpeechVoiceLabel()}</small></div></div><label className="voice-setting-label" htmlFor="anubis-speech-voice">Available English voices</label><select id="anubis-speech-voice" className="compactinput" value={selectedSpeechVoice} onChange={e=>{setSelectedSpeechVoice(e.target.value);localStorage.setItem('anubis-speech-voice',e.target.value);setVoiceNote('Voice preference saved on this device.');}}><option value="">Automatic · best British voice</option>{speechVoices.filter(v=>/^en/i.test(v.lang)).map(v=><option key={v.voiceURI} value={v.name}>{v.name} · {v.lang}</option>)}</select><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">Delivery settings: rate 0.90 · pitch 0.82. Voice availability varies by browser and operating system. This changes spoken replies, not microphone recognition.</small></div>
+ <div className="card" id="clap-card"><div className="cardhead"><b>VOICE ACTIVATION</b><Mic size={16}/></div><p className="hint">Enable double-clap detection on this laptop. Two sharp claps within 700 ms open ANUBIS voice input. Microphone audio is processed locally in this browser and is not uploaded.</p><div className="projectitem"><div><b>Double-clap trigger</b><small>{clapNote}</small></div><button className="textaction" onClick={toggleClapActivation}>{clapEnabled?'Disable':'Enable'}</button></div><small className="hint">Keep this ANUBIS PWA tab open on the laptop and allow microphone access. This feature listens through the laptop browser, not through the iPhone remote-control connection. Voice input may require a supported browser such as Edge or Chrome.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Say “Hey, ANUBIS” to open the voice interface and start listening for your command. This uses continuous browser speech recognition while this PWA tab is open and the device is awake.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Requires microphone permission and a supported browser such as Edge or Chrome. Browser speech recognition may process audio through the browser vendor's service; it is not guaranteed to be local-only. The listener pauses while ANUBIS is speaking or handling a voice session.</small></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · REFINED BRITISH</b><Volume2 size={16}/></div><p className="hint">A composed gentleman-butler delivery: deeper, warm and deliberate. ANUBIS prefers an installed British English voice and falls back gracefully when one is unavailable.</p><div className="projectitem"><div><b>Speech voice</b><small>{getSpeechVoiceLabel()}</small></div></div><label className="voice-setting-label" htmlFor="anubis-speech-voice">Available English voices</label><select id="anubis-speech-voice" className="compactinput" value={selectedSpeechVoice} onChange={e=>{setSelectedSpeechVoice(e.target.value);localStorage.setItem('anubis-speech-voice',e.target.value);setVoiceNote('Voice preference saved on this device.');}}><option value="">Automatic · best British voice</option>{speechVoices.filter(v=>/^en/i.test(v.lang)).map(v=><option key={v.voiceURI} value={v.name}>{v.name} · {v.lang}</option>)}</select><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">Delivery settings: rate 0.90 · pitch 0.82. Voice availability varies by browser and operating system. This changes spoken replies, not microphone recognition.</small></div>
  <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
