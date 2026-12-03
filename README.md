@@ -37,12 +37,13 @@ The workspace uses owner-scoped RLS for projects, project memories, action reque
 Database migrations are stored in `supabase/migrations/`. The connected project currently includes:
 - `20261202120000_anubis_phase2_6.sql` — conversation history and reminders.
 - `20261203092432_anubis_security_and_query_indexes.sql` — RLS function privilege hardening, policy query optimization and supporting indexes.
+- `20261203093659_anubis_remote_desktop_control.sql` — server-only remote devices, one-time pairing codes and command queue with RLS enabled.
 
-## Windows agent
+## Windows remote agent
 
-See [docs/windows-agent.md](docs/windows-agent.md). GitHub Actions builds a portable `ANUBIS-Agent.exe` artifact for Windows x64. It requires no administrator installation. It binds to `127.0.0.1:17840`, restricts file paths to the ANUBIS workspace, requires explicit confirmation for file writes, and only launches fixed allowlisted apps.
+See [docs/windows-agent.md](docs/windows-agent.md). GitHub Actions builds a portable `ANUBIS-Agent.exe` artifact for Windows x64. Pair it from the iPhone dashboard with a one-time code that expires after 10 minutes. The agent stores a per-device credential in the current Windows user profile, polls Supabase over HTTPS every 10 seconds, and reports command results. Revoke a paired device in ANUBIS Settings at any time.
 
-**Current limitation:** the web app can communicate with the agent only when the browser and agent are running on the same Windows PC. A secure cloud command queue and remote iPhone-to-PC relay remain future work. Do not use the preview agent with company or customer data unless your organization approves it.
+The remote command allowlist supports launching Edge, Chrome, Spotify, Notepad, Calculator, File Explorer and VS Code, plus opening ChatGPT, Facebook, YouTube, Google and the Content Tracker in Edge. It does not execute arbitrary commands, access the full desktop/screen, or wake a sleeping/shut-down laptop. Keep the laptop awake, online and the agent running. No administrator installation or router port-forwarding is required.
 
 ## Run locally
 
