@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Github, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
+import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
 import { supabase, isConfigured } from './lib/supabase';
 import * as THREE from 'three';
 
@@ -122,8 +122,13 @@ export default function App(){
  const [autonomy]=useState('Balanced');
  const [status,setStatus]=useState(isConfigured?'Checking workspace…':'Setup required');
  const [email,setEmail]=useState('');
+ const [emailCode,setEmailCode]=useState('');
+ const [otpSent,setOtpSent]=useState(false);
+ const [authUser,setAuthUser]=useState<any>(null);
  const [authBusy,setAuthBusy]=useState(false);
  const [authNote,setAuthNote]=useState('');
+ const [passkeyBusy,setPasskeyBusy]=useState(false);
+ const [passkeyNote,setPasskeyNote]=useState('Passkey not registered on this account yet.');
  const [projects,setProjects]=useState<Project[]>([]);
  const [reminders,setReminders]=useState<Reminder[]>([]);
  const [actions,setActions]=useState<ActionRequest[]>([]);
@@ -233,17 +238,51 @@ export default function App(){
  useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'});},[messages]);
  useEffect(()=>{
   if(!supabase)return;
-  supabase.auth.getSession().then(({data})=>{if(data.session)loadWorkspace();else setStatus('Signed out');});
-  const {data}=supabase.auth.onAuthStateChange((_e,s)=>{if(s)void loadWorkspace();else{setStatus('Signed out');setProjects([]);setReminders([]);setActions([]);setRemoteDevices([]);setRemoteCommands([]);setMessages(starter);}});
+  supabase.auth.getSession().then(({data})=>{setAuthUser(data.session?.user??null);if(data.session)loadWorkspace();else setStatus('Signed out');});
+  const {data}=supabase.auth.onAuthStateChange((_e,s)=>{setAuthUser(s?.user??null);if(s)void loadWorkspace();else{setStatus('Signed out');setProjects([]);setReminders([]);setActions([]);setRemoteDevices([]);setRemoteCommands([]);setMessages(starter);}});
   const remoteTimer=window.setInterval(()=>{void loadRemote();},7000);
   return ()=>{data.subscription.unsubscribe();window.clearInterval(remoteTimer);};
  },[]);
- const signIn=async()=>{
+ const sendEmailCode=async()=>{
   if(!supabase||!email.trim())return;
   setAuthBusy(true);setAuthNote('');
-  const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:window.location.href.split('#')[0]}});
-  setAuthNote(error?error.message:'Magic link sent. Check your email to sign in.');
-  setAuthBusy(false);
+  try{
+   const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:true}});
+   if(error)throw error;
+   setOtpSent(true);
+   setAuthNote('Verification code sent. Open your email, copy the code, and enter it here without leaving ANUBIS.');
+  }catch(e){setAuthNote(e instanceof Error?e.message:'Could not send the verification code.');}
+  finally{setAuthBusy(false);}
+ };
+ const verifyEmailCode=async()=>{
+  if(!supabase||!email.trim()||!emailCode.trim())return;
+  setAuthBusy(true);setAuthNote('');
+  try{
+   const {error}=await supabase.auth.verifyOtp({email:email.trim(),token:emailCode.trim(),type:'email'});
+   if(error)throw error;
+   setAuthNote('Email verified. Opening your ANUBIS workspace…');
+  }catch(e){setAuthNote(e instanceof Error?e.message:'The code could not be verified. Request a new code and try again.');}
+  finally{setAuthBusy(false);}
+ };
+ const signInWithPasskey=async()=>{
+  if(!supabase||passkeyBusy)return;
+  setPasskeyBusy(true);setAuthNote('');
+  try{
+   const {error}=await supabase.auth.signInWithPasskey();
+   if(error)throw error;
+   setAuthNote('Passkey verified. Welcome back.');
+  }catch(e){setAuthNote(e instanceof Error?e.message:'Passkey sign-in failed. Use email verification instead.');}
+  finally{setPasskeyBusy(false);}
+ };
+ const registerPasskey=async()=>{
+  if(!supabase||passkeyBusy)return;
+  setPasskeyBusy(true);setPasskeyNote('');
+  try{
+   const {data,error}=await supabase.auth.registerPasskey();
+   if(error)throw error;
+   setPasskeyNote('Passkey registered successfully on this device. You can now use Face ID or your device passcode to sign in.');
+  }catch(e){setPasskeyNote(e instanceof Error?e.message:'Could not register a passkey. Check that Passkeys are enabled in Supabase and retry.');}
+  finally{setPasskeyBusy(false);}
  };
  useEffect(()=>{const ua=navigator.userAgent;const browser=/Edg\//.test(ua)?'Microsoft Edge':/Chrome\//.test(ua)?'Google Chrome':/Safari\//.test(ua)?'Safari':'Other browser';const mobile=/Android|iPhone|iPad|iPod/i.test(ua);const speech=!!((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition);setBrowserStatus(browser+' · '+(mobile?'mobile device':'desktop')+' · '+(speech?'speech recognition supported':'speech recognition unavailable')+'. '+(mobile?'Mobile background listening is restricted by the operating system.':'Keep this browser tab open for wake-word activation.'));},[]);
  const getButlerVoice=(voices:SpeechSynthesisVoice[])=>{
@@ -477,7 +516,7 @@ export default function App(){
   finally{setActionBusy(false);}
  };
  const requestReport=()=>send('Prepare a current report across all my registered projects. Include project status, recent GitHub activity where connected, open issues, reminders and any access limitations.');
- return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Sign in to <em>ANUBIS</em></h2><p>Use your email to receive a secure sign-in link.</p><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><button className="authsubmit" onClick={signIn} disabled={authBusy||!email.trim()}>{authBusy?'Sending…':'Send sign-in link'}</button>{authNote&&<small className="authnote">{authNote}</small>}</div></div>}
+ return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Welcome back to <em>ANUBIS</em></h2><p>Use your device passkey for a quick, phishing-resistant sign-in, or verify your email with a one-time code.</p><button className="authpasskey" onClick={signInWithPasskey} disabled={passkeyBusy}>{passkeyBusy?'Waiting for Face ID…':<><Fingerprint size={19}/> Sign in with Passkey / Face ID</>}</button><div className="authdivider"><span>OR CONTINUE WITH EMAIL</span></div><input type="email" value={email} onChange={e=>{setEmail(e.target.value);setOtpSent(false);setEmailCode('');}} placeholder="you@example.com" autoComplete="email"/>{!otpSent?<button className="authsubmit" onClick={sendEmailCode} disabled={authBusy||!email.trim()}>{authBusy?'Sending code…':'Send verification code'}</button>:<><input className="authcode" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\\s/g,''))} placeholder="Enter email code"/><button className="authsubmit" onClick={verifyEmailCode} disabled={authBusy||!emailCode.trim()}>{authBusy?'Verifying…':'Verify and sign in'}</button><button className="authresend" onClick={sendEmailCode} disabled={authBusy}>Resend code</button></>}{authNote&&<small className="authnote">{authNote}</small>}<small className="authfoot">Passkeys use Face ID, Touch ID or your device passcode. Your biometric data never leaves your device.</small></div></div>}
  {voiceOpen&&<div className="voiceveil"><div className="voice-screen"><button className="voice-close" onClick={()=>{recognition.current?.stop();window.speechSynthesis.cancel();setListening(false);setSpeaking(false);setVoiceOpen(false);}}>×</button><div className="eyebrow">ANUBIS · VOICE INTERFACE</div><AnubisHologram compact speaking={speaking} listening={listening} thinking={busy} onActivate={()=>listening?recognition.current?.stop():startVoice()}/><h2>{listening?'I’m listening':busy?'Thinking through your request':'Ready when you are'}</h2><p className="voice-state">{listening?'Speak naturally. I’m listening to your command.':busy?'ANUBIS is processing your request…':'Tap the orb to start speaking'}</p>{voiceTranscript&&<div className="voice-transcript"><small>YOU SAID</small><p>{voiceTranscript}</p></div>}{messages.filter(m=>m.role==='assistant').slice(-1).map((m,i)=><div className="voice-response" key={i}><small>ANUBIS</small><p>{m.text}</p></div>)}<button className="voice-start" onClick={()=>listening?recognition.current?.stop():startVoice()} disabled={busy}>{listening?<><MicOff size={17}/> Stop listening</>:<><Mic size={17}/> {voiceTranscript?'Speak again':'Start talking'}</>}</button><small className="voice-privacy">Microphone is used only after you tap to speak. You can always use text chat.</small></div></div>}
  <div className="shell"><div className={"sidebar-scrim "+(sidebarOpen?"visible":"")} onClick={()=>setSidebarOpen(false)} /><aside className={"sidebar "+(sidebarOpen?"sidebar-open":"")}><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
  <div className="navlabel">WORKSPACE</div>
@@ -501,7 +540,7 @@ export default function App(){
  </section><section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Ask anything · Chat, voice and remote PC commands</small></div><button className="voice-mode-btn" onClick={()=>{setVoiceOpen(true);startVoice();}}><Mic size={14}/> Talk to ANUBIS</button></div><div className="messages">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><p>{m.text}</p></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}<div ref={bottom}/></div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Workspace data is account-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
  <div className="rightcol">
  <div className="card" id="projects-card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Discover repositories automatically or add one manually. Discovery uses your server-side GitHub token.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button><button className="wideaction discoveraction" onClick={discoverRepositories} disabled={discovering}><RefreshCw size={14}/>{discovering?'Discovering repositories…':'Discover all GitHub repositories'}</button>{discoveryNote&&<small className="formnote">{discoveryNote}</small>}{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div>{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}</div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered</small>}</div>
- <div className="card" id="remote-card"><div className="cardhead"><b>REMOTE DESKTOP CONTROL</b><Radio size={16}/></div>
+ <div className="card" id="passkey-card"><div className="cardhead"><b>PASSKEY & FACE ID</b><Fingerprint size={16}/></div><p className="hint">Register a device passkey for passwordless sign-in. On iPhone, iOS may verify with Face ID, Touch ID or the device passcode. Your biometric data stays with Apple and is never sent to ANUBIS.</p><div className="projectitem"><div><b>{authUser?.email||'Signed-in account'}</b><small>{authUser?'Passkey registration available for this verified account.':'Sign in first to register a passkey.'}</small></div></div><button className="wideaction" onClick={registerPasskey} disabled={!authUser||passkeyBusy}><Fingerprint size={14}/>{passkeyBusy?'Waiting for device verification…':'Register this device passkey'}</button>{passkeyNote&&<small className="formnote">{passkeyNote}</small>}<small className="hint">Passkey sign-in is experimental in Supabase and requires the relying-party domain and origin to be enabled in Authentication settings.</small></div><div className="card" id="remote-card"><div className="cardhead"><b>REMOTE DESKTOP CONTROL</b><Radio size={16}/></div>
  <p className="hint">Pair your Windows laptop once. Say “Open my SKY Facebook posting chat” to open the saved ChatGPT conversation, or ask to open the Content Tracker. Current remote control opens pages only; it does not type into ChatGPT or inspect private tracker content. No router port forwarding is required.</p>
  <small className="formnote">{remoteNote}</small>
  <a className="wideaction" href="https://github.com/aarontanofficial/aarontanofficial-anubis-ai/actions/workflows/windows-agent.yml" target="_blank" rel="noreferrer">Get Windows agent build <ExternalLink size={14}/></a>
