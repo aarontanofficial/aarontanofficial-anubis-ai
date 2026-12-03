@@ -181,7 +181,7 @@ func pollRemote(cfg remoteConfig) {
 			continue
 		}
 		if envelope.Command == nil {
-			time.Sleep(3 * time.Second)
+			time.Sleep(10 * time.Second)
 			continue
 		}
 		ok, message := executeRemote(envelope)
