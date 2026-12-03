@@ -25,7 +25,7 @@ async function hash(value: string) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 const allowedApps = new Set(["edge", "chrome", "spotify", "notepad", "calculator", "explorer", "vscode"]);
-const allowedSites = new Set(["chatgpt", "facebook", "content_tracker", "youtube", "google"]);
+const allowedSites = new Set(["chatgpt", "facebook", "content_tracker", "youtube", "google", "sky_posting_chat"]);
 
 function normalizeCommand(input: any) {
   if (!input || typeof input !== "object") throw new Error("Invalid remote command.");
