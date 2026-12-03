@@ -31,8 +31,14 @@ function parseRemoteCommands(text:string){
 const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I can research, report, and prepare changes while keeping sensitive operations behind your approval."}];
 
 
-function AnubisHologram({onActivate}:{onActivate:()=>void}){
+function AnubisHologram({onActivate,speaking=false,listening=false,thinking=false,compact=false}:{onActivate:()=>void;speaking?:boolean;listening?:boolean;thinking?:boolean;compact?:boolean}){
  const mount=useRef<HTMLDivElement>(null);
+ const speakingRef=useRef(speaking);
+ const listeningRef=useRef(listening);
+ const thinkingRef=useRef(thinking);
+ useEffect(()=>{speakingRef.current=speaking;},[speaking]);
+ useEffect(()=>{listeningRef.current=listening;},[listening]);
+ useEffect(()=>{thinkingRef.current=thinking;},[thinking]);
  useEffect(()=>{
   const host=mount.current;if(!host)return;
   let renderer:THREE.WebGLRenderer;
@@ -71,6 +77,10 @@ function AnubisHologram({onActivate}:{onActivate:()=>void}){
   head.add(make(new THREE.SphereGeometry(1,32,24),dark,0,.02,.38,.49,.32,.48));
   head.add(make(new THREE.SphereGeometry(1,24,18),blue,0,-.08,.65,.33,.2,.25));
   head.add(make(new THREE.SphereGeometry(1,20,16),dark,0,-.1,.83,.16,.105,.08));
+  const mouth=make(new THREE.SphereGeometry(1,20,12),dark,0,-.205,.805,.235,.075,.075);head.add(mouth);
+  const jaw=new THREE.Group();jaw.position.set(0,-.13,.68);head.add(jaw);
+  jaw.add(make(new THREE.SphereGeometry(1,24,16),blue,0,-.19,.13,.29,.12,.19));
+  jaw.add(make(new THREE.BoxGeometry(.34,.035,.07),trim,0,-.105,.27,1,1,1));
   for(const side of [-1,1]){
    const ear=make(new THREE.ConeGeometry(.25,1.28,5),gold,side*.43,1.35,-.02,.78,1, .72);ear.rotation.z=side*-.13;head.add(ear);
    const inner=make(new THREE.ConeGeometry(.105,.86,5),blue,side*.43,1.39,.15,.8,1,.65);inner.rotation.z=side*-.13;head.add(inner);
@@ -89,17 +99,18 @@ function AnubisHologram({onActivate}:{onActivate:()=>void}){
   const clock=new THREE.Clock();let frame=0;let disposed=false;
   const resize=()=>{if(!host)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};
   const observer=new ResizeObserver(resize);observer.observe(host);
-  const animate=()=>{if(disposed)return;frame=requestAnimationFrame(animate);const t=clock.getElapsedTime();head.rotation.y=Math.sin(t*.48)*.12;head.rotation.x=Math.sin(t*.7)*.025;body.position.y=Math.sin(t*1.35)*.035;figure.rotation.y=Math.sin(t*.24)*.09;halo.rotation.y=t*.18;halo.rotation.z=Math.sin(t*.35)*.08;particles.rotation.y=-t*.045;key.intensity=30+Math.sin(t*2)*4;renderer.render(scene,camera);};
+  const animate=()=>{if(disposed)return;frame=requestAnimationFrame(animate);const t=clock.getElapsedTime();const talking=speakingRef.current;head.rotation.y=Math.sin(t*(listeningRef.current?.72:.48))*(listeningRef.current?.07:.12);head.rotation.x=Math.sin(t*.7)*.025;body.position.y=Math.sin(t*1.35)*.035;figure.rotation.y=Math.sin(t*.24)*.09;halo.rotation.y=t*(thinkingRef.current?.42:.18);halo.rotation.z=Math.sin(t*.35)*.08;particles.rotation.y=-t*.045;jaw.position.y=-.13-(talking?.055+Math.max(0,Math.sin(t*15))*.085:0);mouth.scale.y=talking?.095:.045;key.intensity=(talking?42:listeningRef.current?38:thinkingRef.current?36:30)+Math.sin(t*2)*4;renderer.render(scene,camera);};
   animate();
   return()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Points){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});renderer.dispose();renderer.domElement.remove();};
  },[]);
- return <button className="anubis-stage" onClick={onActivate} aria-label="Activate ANUBIS holographic assistant"><div className="anubis-canvas" ref={mount}/><span className="stage-scanline"/><span className="stage-label">ANUBIS <i>· ONLINE</i></span><b>ACTIVATE</b><small>Tap to speak</small></button>;
+ return <button className={"anubis-stage "+(compact?"voice-stage":"")} onClick={onActivate} aria-label="ANUBIS holographic assistant"><div className="anubis-canvas" ref={mount}/><span className="stage-scanline"/><span className="stage-label">ANUBIS <i>· {speaking?"SPEAKING":listening?"LISTENING":thinking?"PROCESSING":"ONLINE"}</i></span><b>{compact?(speaking?"SPEAKING":listening?"LISTENING":thinking?"THINKING":"READY"):"ACTIVATE"}</b>{!compact&&<small>Tap to speak</small>}</button>;
 }
 
 export default function App(){
  const [messages,setMessages]=useState<Message[]>(starter);
  const [input,setInput]=useState('');
  const [listening,setListening]=useState(false);
+ const [speaking,setSpeaking]=useState(false);
  const [voiceOpen,setVoiceOpen]=useState(false);
  const [voiceTranscript,setVoiceTranscript]=useState('');
  const [busy,setBusy]=useState(false);
@@ -225,8 +236,12 @@ export default function App(){
  };
  const speak=(text:string)=>{
   if(!voice||!('speechSynthesis'in window))return;
-  window.speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=.95;window.speechSynthesis.speak(u);
+  window.speechSynthesis.cancel();setSpeaking(false);
+  const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=.95;
+  u.onstart=()=>setSpeaking(true);
+  u.onend=()=>setSpeaking(false);
+  u.onerror=()=>setSpeaking(false);
+  window.speechSynthesis.speak(u);
  };
  const launchLocalApp=async(app:string)=>{
   if(!agentToken.trim())throw new Error('Enter the one-session token shown by ANUBIS-Agent.exe first.');
@@ -379,7 +394,7 @@ export default function App(){
  };
  const requestReport=()=>send('Prepare a current report across all my registered projects. Include project status, recent GitHub activity where connected, open issues, reminders and any access limitations.');
  return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Sign in to <em>ANUBIS</em></h2><p>Use your email to receive a secure sign-in link.</p><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><button className="authsubmit" onClick={signIn} disabled={authBusy||!email.trim()}>{authBusy?'Sending…':'Send sign-in link'}</button>{authNote&&<small className="authnote">{authNote}</small>}</div></div>}
- {voiceOpen&&<div className="voiceveil"><div className="voice-screen"><button className="voice-close" onClick={()=>{recognition.current?.stop();setListening(false);setVoiceOpen(false);}}>×</button><div className="eyebrow">ANUBIS · VOICE INTERFACE</div><div className={'voice-orb '+(listening?'is-listening':busy?'is-thinking':'')}><span><AudioLines size={42}/></span></div><h2>{listening?'I’m listening':busy?'Thinking through your request':'Ready when you are'}</h2><p className="voice-state">{listening?'Speak naturally. I’m listening to your command.':busy?'ANUBIS is processing your request…':'Tap the orb to start speaking'}</p>{voiceTranscript&&<div className="voice-transcript"><small>YOU SAID</small><p>{voiceTranscript}</p></div>}{messages.filter(m=>m.role==='assistant').slice(-1).map((m,i)=><div className="voice-response" key={i}><small>ANUBIS</small><p>{m.text}</p></div>)}<button className="voice-start" onClick={()=>listening?recognition.current?.stop():startVoice()} disabled={busy}>{listening?<><MicOff size={17}/> Stop listening</>:<><Mic size={17}/> {voiceTranscript?'Speak again':'Start talking'}</>}</button><small className="voice-privacy">Microphone is used only after you tap to speak. You can always use text chat.</small></div></div>}
+ {voiceOpen&&<div className="voiceveil"><div className="voice-screen"><button className="voice-close" onClick={()=>{recognition.current?.stop();window.speechSynthesis.cancel();setListening(false);setSpeaking(false);setVoiceOpen(false);}}>×</button><div className="eyebrow">ANUBIS · VOICE INTERFACE</div><AnubisHologram compact speaking={speaking} listening={listening} thinking={busy} onActivate={()=>listening?recognition.current?.stop():startVoice()}/><h2>{listening?'I’m listening':busy?'Thinking through your request':'Ready when you are'}</h2><p className="voice-state">{listening?'Speak naturally. I’m listening to your command.':busy?'ANUBIS is processing your request…':'Tap the orb to start speaking'}</p>{voiceTranscript&&<div className="voice-transcript"><small>YOU SAID</small><p>{voiceTranscript}</p></div>}{messages.filter(m=>m.role==='assistant').slice(-1).map((m,i)=><div className="voice-response" key={i}><small>ANUBIS</small><p>{m.text}</p></div>)}<button className="voice-start" onClick={()=>listening?recognition.current?.stop():startVoice()} disabled={busy}>{listening?<><MicOff size={17}/> Stop listening</>:<><Mic size={17}/> {voiceTranscript?'Speak again':'Start talking'}</>}</button><small className="voice-privacy">Microphone is used only after you tap to speak. You can always use text chat.</small></div></div>}
  <div className="shell"><div className={"sidebar-scrim "+(sidebarOpen?"visible":"")} onClick={()=>setSidebarOpen(false)} /><aside className={"sidebar "+(sidebarOpen?"sidebar-open":"")}><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
  <div className="navlabel">WORKSPACE</div>
  <button className={'nav '+(activePanel==='overview'?'active':'')} onClick={()=>{setActivePanel('overview');setSidebarOpen(false);}}><LayoutDashboard size={17}/> Overview</button>
