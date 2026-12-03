@@ -70,19 +70,27 @@ function decodeBase64Utf8(value: string) {
 }
 
 function isSensitivePath(path: string) {
-  const parts = path.replace(/\\/g, "/").split("/");
+  const parts = path.split("/");
   return parts.some((part) => {
     const name = part.toLowerCase();
     return name === ".env" || name.startsWith(".env.") ||
-      ["secret", "secrets", "credentials", "id_rsa", "id_ed25519"].includes(name) ||
-      /\.(pem|p12|key)$/i.test(name);
+      name.startsWith("secret") || name.startsWith("credential") ||
+      name.startsWith("id_rsa") || name.startsWith("id_ed25519") ||
+      [".npmrc", ".netrc", ".pypirc", ".git-credentials"].includes(name) ||
+      /\.(pem|p12|pfx|key|keystore)$/i.test(name);
   });
+}
+
+function isSafeRelativePath(path: string) {
+  return !!path && !path.includes("\\") && !path.startsWith("/") &&
+    !path.split("/").some((part) => part === "." || part === "..") &&
+    !isSensitivePath(path);
 }
 
 async function githubReadFile(db: any, ownerId: string, token: string, args: any) {
   const fullName = String(args.repository ?? "").trim();
   const path = String(args.path ?? "").trim();
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName) || !path || path.startsWith("/") || path.split("/").some((p: string) => p === ".." || p === ".") || isSensitivePath(path)) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName) || !isSafeRelativePath(path)) {
     throw new Error("Provide a registered repository and a safe relative file path.");
   }
   const { parsed, repo } = await registeredRepo(db, ownerId, fullName, token);
@@ -115,9 +123,7 @@ async function githubCreatePullRequest(db: any, ownerId: string, token: string, 
   const normalized = files.map((file: any) => {
     const path = String(file?.path ?? "").trim();
     const content = String(file?.content ?? "");
-    if (!path || path.startsWith("/") || path.split("/").some((p: string) => p === ".." || p === ".") ||
-      /(^|\/)(\.env($|\.)|secrets?|credentials?|id_rsa|.*\.(pem|p12|key))$/i.test(path) ||
-      content.length > 200000) {
+    if (!isSafeRelativePath(path) || content.length > 200000) {
       throw new Error("A proposed file path or content is not allowed. Secret files and files over 200 KB are blocked.");
     }
     return { path, content };
@@ -336,8 +342,15 @@ Deno.serve(async (req: Request) => {
   const key = Deno.env.get("GROQ_API_KEY");
   const model = "openai/gpt-oss-20b";
   if (!key) return json({ error: "Groq is not configured. Add GROQ_API_KEY in Supabase Edge Function secrets." }, 503);
-  const canPrepareCodeChange = /\b(fix|edit|change|modify|update|implement|add|remove|refactor|rewrite|build|create)\b/i.test(message) &&
-    /\b(project|repo|repository|code|file|feature|bug|app|website|dashboard|function|component)\b/i.test(message);
+  const mentionsRegisteredRepo = (projects ?? []).some((p: any) => {
+    const full = String(p.name ?? "").toLowerCase();
+    const short = full.split("/").pop() ?? full;
+    return (full.length > 2 && message.toLowerCase().includes(full)) ||
+      (short.length > 2 && message.toLowerCase().includes(short));
+  });
+  const hasChangeVerb = /\b(fix|edit|change|modify|update|implement|add|remove|refactor|rewrite|build|create)\b/i.test(message);
+  const mentionsCodeSurface = /\b(code|file|source|feature|bug|app|website|dashboard|function|component|interface|ui)\b/i.test(message);
+  const canPrepareCodeChange = hasChangeVerb && (mentionsCodeSurface || mentionsRegisteredRepo);
   const canUseGitHubTools = !!token && (githubMention || canPrepareCodeChange);
   const tools = canUseGitHubTools ? githubTools.filter((tool: any) =>
     tool.function.name !== "github_create_pull_request" || canPrepareCodeChange
@@ -348,12 +361,12 @@ Deno.serve(async (req: Request) => {
     { role: "user", content: message },
   ];
   let reply = "";
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 3; round++) {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
       body: JSON.stringify({ model, messages, temperature: 0.35, max_tokens: 3000, ...(tools ? { tools, tool_choice: "auto" } : {}) }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(30000),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
