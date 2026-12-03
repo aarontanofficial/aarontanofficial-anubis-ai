@@ -443,14 +443,14 @@ Deno.serve(async (req: Request) => {
         const args = JSON.parse(String(call?.function?.arguments ?? "{}"));
         if (name === "github_read_file" && token) {
           toolResult = await githubReadFile(db, user.id, token, args);
-          inspectedPaths.add(String(args.repository ?? "").toLowerCase() + "|" + String(args.path ?? ""));
+          inspectedPaths.set(String(args.repository ?? "").toLowerCase() + "|" + String(args.path ?? ""), !!(toolResult as any)?.truncated);
         } else if (name === "github_list_files" && token) {
           toolResult = await githubListFiles(db, user.id, token, args);
         } else if (name === "github_create_pull_request" && token && canPrepareCodeChange) {
           const requestedFiles = Array.isArray(args.files) ? args.files : [];
           const repoKey = String(args.repository ?? "").toLowerCase();
           if (!requestedFiles.length || requestedFiles.some((file: any) => !inspectedPaths.has(repoKey + "|" + String(file?.path ?? "")) || inspectedPaths.get(repoKey + "|" + String(file?.path ?? "")) === true)) {
-            throw new Error("Read every file path first before creating a pull request. Inspect existing files or confirm new paths by requesting them.");
+            throw new Error("Read every file path first and ensure each read was complete before creating a pull request. Inspect existing files or confirm new paths by requesting them.");
           }
           toolResult = await githubCreatePullRequest(db, user.id, token, args);
         } else {
