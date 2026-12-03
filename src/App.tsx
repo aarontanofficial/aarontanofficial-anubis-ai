@@ -68,6 +68,13 @@ export default function App(){
  const [reminderNote,setReminderNote]=useState('');
  const [activePanel,setActivePanel]=useState('overview');
  const [sidebarOpen,setSidebarOpen]=useState(false);
+ const [clapEnabled,setClapEnabled]=useState(()=>localStorage.getItem('anubis-clap-enabled')==='true');
+ const [clapNote,setClapNote]=useState('Off · enable to use double-clap activation on this laptop');
+ const clapStream=useRef<MediaStream|null>(null);
+ const clapAudio=useRef<AudioContext|null>(null);
+ const clapFrame=useRef<number>(0);
+ const clapLast=useRef(0);
+ const clapCooldown=useRef(0);
  const bottom=useRef<HTMLDivElement>(null);
  const recognition=useRef<any>(null);
 
@@ -249,6 +256,49 @@ export default function App(){
    r.onend=()=>setListening(false);r.start();setListening(true);setVoiceTranscript('');
   }catch{setListening(false);setVoiceTranscript('Microphone could not start. Check browser permission or use chat.');}
  };
+ const toggleClapActivation=()=>{setClapEnabled(v=>{const next=!v;localStorage.setItem('anubis-clap-enabled',String(next));setClapNote(next?'Requesting microphone permission…':'Off · double-clap detection stopped');return next;});};
+ useEffect(()=>{
+  if(!clapEnabled)return;
+  let stopped=false;
+  const run=async()=>{
+   try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone access is unavailable in this browser.');
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(stopped){stream.getTracks().forEach(t=>t.stop());return;}
+    clapStream.current=stream;
+    const AudioCtx=window.AudioContext||(window as any).webkitAudioContext;
+    if(!AudioCtx)throw new Error('Web Audio is not supported by this browser.');
+    const ctx=new AudioCtx();clapAudio.current=ctx;
+    const source=ctx.createMediaStreamSource(stream);const analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);
+    const samples=new Float32Array(analyser.fftSize);
+    setClapNote('Armed · two quick claps activate voice input');
+    const detect=()=>{
+     if(stopped)return;
+     analyser.getFloatTimeDomainData(samples);
+     let sum=0;for(let i=0;i<samples.length;i++)sum+=samples[i]*samples[i];
+     const rms=Math.sqrt(sum/samples.length);const now=performance.now();
+     if(rms>0.19&&now-clapLast.current>180){
+      clapLast.current=now;
+      if(now-clapCooldown.current>1800){
+       if(clapLast.current-clapFirst.current<700&&clapFirst.current>0){
+        clapCooldown.current=now;clapFirst.current=0;
+        setClapNote('Double clap detected · ANUBIS voice activated');
+        setVoiceOpen(true);startVoice();
+       }else{clapFirst.current=now;}
+      }
+     }
+     clapFrame.current=requestAnimationFrame(detect);
+    };
+    clapFrame.current=requestAnimationFrame(detect);
+   }catch(e){
+    setClapEnabled(false);localStorage.setItem('anubis-clap-enabled','false');
+    setClapNote(e instanceof Error?e.message:'Could not activate microphone.');
+   }
+  };
+  const clapFirst={current:0};
+  void run();
+  return ()=>{stopped=true;cancelAnimationFrame(clapFrame.current);clapStream.current?.getTracks().forEach(t=>t.stop());clapStream.current=null;void clapAudio.current?.close();clapAudio.current=null;};
+ },[clapEnabled]);
 
  const addActionRequest=async()=>{
   if(!actionSummary.trim()||!supabase||actionBusy)return;
@@ -302,6 +352,7 @@ export default function App(){
  <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
+ <div className="card" id="clap-card"><div className="cardhead"><b>VOICE ACTIVATION</b><Mic size={16}/></div><p className="hint">Enable double-clap detection on this laptop. Two sharp claps within 700 ms open ANUBIS voice input. Microphone audio is processed locally in this browser and is not uploaded.</p><div className="projectitem"><div><b>Double-clap trigger</b><small>{clapNote}</small></div><button className="textaction" onClick={toggleClapActivation}>{clapEnabled?'Disable':'Enable'}</button></div><small className="hint">Keep this ANUBIS PWA tab open on the laptop and allow microphone access. This feature listens through the laptop browser, not through the iPhone remote-control connection. Voice input may require a supported browser such as Edge or Chrome.</small></div>
  <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
