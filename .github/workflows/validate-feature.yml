@@ -1,7 +1,7 @@
 name: Validate ANUBIS feature branch
 on:
   push:
-    branches: [feature/desktop-operator-phase1-2, feature/anubis-multipage-dashboard, feature/anubis-full-update-phase1]
+    branches: [feature/desktop-operator-phase1-2, feature/anubis-multipage-dashboard, feature/anubis-full-update-phase1, feature/remote-iphone-desktop-control]
   workflow_dispatch:
 permissions:
   contents: read
