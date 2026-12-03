@@ -196,3 +196,19 @@ header h1{color:#101820}header h1 em{color:#075477}
  .page-chat .composer{bottom:10px}
 }
 @media(prefers-reduced-motion:reduce){.sidebar{transition:none}}
+
+
+/* ANUBIS 3D holographic guardian — Overview centerpiece */
+.anubis-hero{min-height:390px;padding:26px clamp(20px,3.5vw,42px);background:radial-gradient(ellipse at 78% 52%,#0b6890 0,transparent 39%),radial-gradient(ellipse at 65% 100%,#082d4a 0,transparent 55%),linear-gradient(115deg,#061a2b,#071523 65%,#061d30)}
+.anubis-hero:after{right:18%;bottom:-180px;width:430px;height:430px;border-color:#4dbbe733;box-shadow:0 0 0 32px #4a83a411,0 0 0 68px #4a83a40a,0 0 90px #168ac522}
+.anubis-stage{position:relative;z-index:2;flex:0 0 min(46%,430px);height:350px;min-width:260px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 0 13px;border:0;background:transparent;color:#c9f1ff;cursor:pointer;isolation:isolate}
+.anubis-canvas{position:absolute;inset:0 0 18px;width:100%;height:calc(100% - 18px);filter:drop-shadow(0 0 24px #23a9e866)}
+.anubis-canvas canvas{display:block;width:100%;height:100%}
+.stage-scanline{position:absolute;inset:8% 7% 18%;border:1px solid #71dfff20;border-radius:50%;transform:scaleX(.76);box-shadow:inset 0 0 35px #1aa5d40c,0 0 35px #1aa5d412;pointer-events:none}
+.stage-label{position:absolute;top:13px;right:7%;font-size:9px;letter-spacing:2px;color:#d6f6ff;text-shadow:0 0 12px #4dcaff}
+.stage-label i{font-style:normal;color:#74d9ff}
+.anubis-stage>b{font-size:9px;letter-spacing:2.5px;text-shadow:0 0 12px #4dcaff}
+.anubis-stage>small{margin-top:5px;color:#80a9c2;font-size:10px}
+.anubis-stage:hover .anubis-canvas{filter:drop-shadow(0 0 32px #23c4ffbb)}
+@media(max-width:700px){.anubis-hero{min-height:540px;flex-direction:column;align-items:stretch;gap:0;padding:24px 20px 12px}.hero-copy{max-width:none}.anubis-stage{align-self:center;flex:0 0 auto;width:min(100%,380px);height:315px;min-width:0;margin-top:5px}.stage-label{right:8%}}
+@media(prefers-reduced-motion:reduce){.anubis-stage *{animation:none!important}}
