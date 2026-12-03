@@ -87,7 +87,7 @@ export default function App(){
   const q=text.trim();if(!q||busy)return;
   setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
   try{
-   const localMatch=q.match(/^(?:anubis[, ]*)?(?:please\\s+)?open\\s+(spotify|chrome|edge|youtube|notepad|calculator|file explorer|explorer|vscode|visual studio code)$/i);
+   const localMatch=q.match(/^(?:anubis[, ]*)?(?:please\s+)?open\s+(spotify|chrome|edge|youtube|notepad|calculator|file explorer|explorer|vscode|visual studio code)$/i);
    if(localMatch){
     const raw=localMatch[1].toLowerCase();
     const app=raw==='file explorer'?'explorer':raw==='visual studio code'?'vscode':raw;
