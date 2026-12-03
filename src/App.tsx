@@ -116,6 +116,9 @@ export default function App(){
  const [voiceTranscript,setVoiceTranscript]=useState('');
  const [busy,setBusy]=useState(false);
  const [voice,setVoice]=useState(true);
+ const [speechVoices,setSpeechVoices]=useState<SpeechSynthesisVoice[]>([]);
+ const [selectedSpeechVoice,setSelectedSpeechVoice]=useState(()=>localStorage.getItem('anubis-speech-voice')||'');
+ const [voiceNote,setVoiceNote]=useState('British butler profile · deep and natural');
  const [autonomy]=useState('Balanced');
  const [status,setStatus]=useState(isConfigured?'Checking workspace…':'Setup required');
  const [email,setEmail]=useState('');
@@ -235,14 +238,41 @@ export default function App(){
   setAuthNote(error?error.message:'Magic link sent. Check your email to sign in.');
   setAuthBusy(false);
  };
+ const getButlerVoice=(voices:SpeechSynthesisVoice[])=>{
+  if(selectedSpeechVoice){
+   const selected=voices.find(v=>v.name===selectedSpeechVoice);
+   if(selected)return selected;
+  }
+  const british=voices.filter(v=>/^en-GB/i.test(v.lang));
+  const preferred=british.find(v=>/male|george|ryan|arthur|daniel|oliver|thomas|alfie|harry|james|andrew/i.test(v.name));
+  return preferred||british.find(v=>/natural|neural/i.test(v.name))||british[0]||voices.find(v=>/^en/i.test(v.lang))||null;
+ };
+ useEffect(()=>{
+  if(!('speechSynthesis'in window))return;
+  const loadVoices=()=>setSpeechVoices(window.speechSynthesis.getVoices());
+  loadVoices();window.speechSynthesis.addEventListener('voiceschanged',loadVoices);
+  return()=>window.speechSynthesis.removeEventListener('voiceschanged',loadVoices);
+ },[]);
  const speak=(text:string)=>{
   if(!voice||!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();setSpeaking(false);
-  const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=.95;
+  const u=new SpeechSynthesisUtterance(text);
+  const chosen=getButlerVoice(speechVoices);
+  if(chosen)u.voice=chosen;
+  u.lang='en-GB';u.rate=.9;u.pitch=.82;u.volume=1;
   u.onstart=()=>setSpeaking(true);
   u.onend=()=>setSpeaking(false);
   u.onerror=()=>setSpeaking(false);
   window.speechSynthesis.speak(u);
+ };
+ const getSpeechVoiceLabel=()=>{
+  const chosen=getButlerVoice(speechVoices);
+  return chosen?chosen.name+' · '+chosen.lang:'Browser default · waiting for installed voices';
+ };
+ const previewButlerVoice=()=>{
+  const chosen=getButlerVoice(speechVoices);
+  setVoiceNote(chosen?('Previewing · '+chosen.name+' ('+chosen.lang+')'):'No British voice is installed. Using the browser default.');
+  speak("Good evening. I am ANUBIS, your personal operator. How may I be of service?");
  };
  const launchLocalApp=async(app:string)=>{
   if(!agentToken.trim())throw new Error('Enter the one-session token shown by ANUBIS-Agent.exe first.');
@@ -436,7 +466,7 @@ export default function App(){
  <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
- <div className="card" id="clap-card"><div className="cardhead"><b>VOICE ACTIVATION</b><Mic size={16}/></div><p className="hint">Enable double-clap detection on this laptop. Two sharp claps within 700 ms open ANUBIS voice input. Microphone audio is processed locally in this browser and is not uploaded.</p><div className="projectitem"><div><b>Double-clap trigger</b><small>{clapNote}</small></div><button className="textaction" onClick={toggleClapActivation}>{clapEnabled?'Disable':'Enable'}</button></div><small className="hint">Keep this ANUBIS PWA tab open on the laptop and allow microphone access. This feature listens through the laptop browser, not through the iPhone remote-control connection. Voice input may require a supported browser such as Edge or Chrome.</small></div>
+ <div className="card" id="clap-card"><div className="cardhead"><b>VOICE ACTIVATION</b><Mic size={16}/></div><p className="hint">Enable double-clap detection on this laptop. Two sharp claps within 700 ms open ANUBIS voice input. Microphone audio is processed locally in this browser and is not uploaded.</p><div className="projectitem"><div><b>Double-clap trigger</b><small>{clapNote}</small></div><button className="textaction" onClick={toggleClapActivation}>{clapEnabled?'Disable':'Enable'}</button></div><small className="hint">Keep this ANUBIS PWA tab open on the laptop and allow microphone access. This feature listens through the laptop browser, not through the iPhone remote-control connection. Voice input may require a supported browser such as Edge or Chrome.</small></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · REFINED BRITISH</b><Volume2 size={16}/></div><p className="hint">A composed gentleman-butler delivery: deeper, warm and deliberate. ANUBIS prefers an installed British English voice and falls back gracefully when one is unavailable.</p><div className="projectitem"><div><b>Speech voice</b><small>{getSpeechVoiceLabel()}</small></div></div><label className="voice-setting-label" htmlFor="anubis-speech-voice">Available English voices</label><select id="anubis-speech-voice" className="compactinput" value={selectedSpeechVoice} onChange={e=>{setSelectedSpeechVoice(e.target.value);localStorage.setItem('anubis-speech-voice',e.target.value);setVoiceNote('Voice preference saved on this device.');}}><option value="">Automatic · best British voice</option>{speechVoices.filter(v=>/^en/i.test(v.lang)).map(v=><option key={v.voiceURI} value={v.name}>{v.name} · {v.lang}</option>)}</select><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">Delivery settings: rate 0.90 · pitch 0.82. Voice availability varies by browser and operating system. This changes spoken replies, not microphone recognition.</small></div>
  <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
