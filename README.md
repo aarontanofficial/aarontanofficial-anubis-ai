@@ -1,6 +1,6 @@
 # ANUBIS AI — Personal Intelligence Operator
 
-ANUBIS is a Groq-powered personal AI operator with a responsive multi-view web/PWA workspace, persistent conversations, GitHub repository discovery and read-only project intelligence, reminder storage, an audited action queue, and a preview Windows desktop bridge.
+ANUBIS is a Groq-powered personal AI operator with a responsive multi-view web/PWA workspace, persistent conversations, GitHub repository discovery and read-only project intelligence, reminder storage, an audited action queue, and a paired Windows remote desktop command relay.
 
 ## Live deployment
 
@@ -20,7 +20,7 @@ ANUBIS is a Groq-powered personal AI operator with a responsive multi-view web/P
 5. **AI-assisted GitHub changes:** When the user explicitly requests a code change, ANUBIS can read registered repository files, prepare up to five file changes on a separate branch, and open a pull request. It never commits directly to the default branch or merges a pull request. The user reviews the diff and GitHub checks before merging. Secret/config files are blocked from file reads and edits.
 6. **Voice:** Browser speech-to-text and text-to-speech where supported. This is push-to-talk, not always-listening or continuous streaming voice.
 7. **Reminders:** Saves account-scoped reminders. Scheduled push delivery and recurring background execution are not enabled yet.
-8. **Windows desktop bridge (preview):** A portable, user-level agent can launch a fixed allowlist of apps and provide workspace-scoped file operations over loopback. The current web-to-agent connection is local to the same PC; remote iPhone-to-PC command relay is not yet implemented.
+8. **Remote iPhone-to-Windows control:** Pair a Windows PC with a one-time 128-bit code. The Windows agent polls an authenticated Supabase command queue over HTTPS and reports results. From the iPhone, ANUBIS can open Microsoft Edge, ChatGPT, Facebook, and the Content Tracker. Commands are limited to fixed application and website allowlists; no arbitrary shell, PowerShell, remote screen viewing, or remote wake is provided.
 
 ## Required Supabase Edge Function secrets
 

@@ -2,3 +2,6 @@ project_id = "anubis-ai"
 
 [functions.anubis-agent]
 verify_jwt = true
+
+[functions.anubis-remote]
+verify_jwt = false

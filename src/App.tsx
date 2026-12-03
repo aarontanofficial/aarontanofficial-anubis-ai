@@ -6,6 +6,27 @@ type Message={role:'user'|'assistant';text:string};
 type Project={id:string;name:string;description?:string|null;repository_url?:string|null;status:string;source_type:string};
 type Reminder={id:string;title:string;due_at?:string|null;status:string;recurrence:string};
 type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
+type RemoteDevice={id:string;device_name:string;created_at:string;last_seen_at?:string|null;revoked_at?:string|null};
+type RemoteCommand={id:string;device_id:string;command:{type:string;app?:string;site?:string};status:string;result?:{message?:string}|null;created_at:string};
+function parseRemoteCommands(text:string){
+ const q=text.toLowerCase();
+ if(!/\b(open|launch|start|visit|go to|check)\b/.test(q))return [] as Array<Record<string,string>>;
+ const commands:Array<Record<string,string>>=[];
+ const add=(type:string,key:string,value:string)=>{if(!commands.some(x=>x.type===type&&x[key]===value))commands.push({type,[key]:value});};
+ if(/\b(edge|microsoft edge)\b/.test(q))add('launch_app','app','edge');
+ if(/\b(chrome|google chrome)\b/.test(q))add('launch_app','app','chrome');
+ if(/\b(spotify)\b/.test(q))add('launch_app','app','spotify');
+ if(/\b(notepad)\b/.test(q))add('launch_app','app','notepad');
+ if(/\b(calculator|calc)\b/.test(q))add('launch_app','app','calculator');
+ if(/\b(file explorer|explorer)\b/.test(q))add('launch_app','app','explorer');
+ if(/\b(vs code|visual studio code)\b/.test(q))add('launch_app','app','vscode');
+ if(/\b(chatgpt|chat gpt)\b/.test(q))add('open_site','site','chatgpt');
+ if(/\b(facebook|fb)\b/.test(q))add('open_site','site','facebook');
+ if(/\b(content tracker|content operations tracker)\b/.test(q))add('open_site','site','content_tracker');
+ if(/\b(youtube)\b/.test(q))add('open_site','site','youtube');
+ if(/\b(google)\b/.test(q))add('open_site','site','google');
+ return commands;
+}
 const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I can research, report, and prepare changes while keeping sensitive operations behind your approval."}];
 
 export default function App(){
@@ -34,6 +55,11 @@ export default function App(){
  const [agentToken,setAgentToken]=useState('');
  const [agentNote,setAgentNote]=useState('Agent not paired');
  const [agentBusy,setAgentBusy]=useState(false);
+ const [remoteDevices,setRemoteDevices]=useState<RemoteDevice[]>([]);
+ const [remoteCommands,setRemoteCommands]=useState<RemoteCommand[]>([]);
+ const [remoteCode,setRemoteCode]=useState('');
+ const [remoteNote,setRemoteNote]=useState('No remote PC paired yet');
+ const [remoteBusy,setRemoteBusy]=useState(false);
  const [reminderTitle,setReminderTitle]=useState('');
  const [reminderDue,setReminderDue]=useState('');
  const [reminderBusy,setReminderBusy]=useState(false);
@@ -42,6 +68,52 @@ export default function App(){
  const bottom=useRef<HTMLDivElement>(null);
  const recognition=useRef<any>(null);
 
+ const loadRemote=async()=>{
+  if(!supabase)return;
+  const {data:{session}}=await supabase.auth.getSession();if(!session)return;
+  const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'list'}});
+  if(error||data?.error){setRemoteNote(data?.error||'Remote status unavailable.');return;}
+  const devices=(data?.devices??[]) as RemoteDevice[];
+  setRemoteDevices(devices);
+  setRemoteCommands((data?.commands??[]) as RemoteCommand[]);
+  if(devices.some(d=>!d.revoked_at))setRemoteNote('Remote relay ready · '+devices.filter(d=>!d.revoked_at).length+' paired device(s)');
+  else setRemoteNote('No remote PC paired yet');
+ };
+ const generateRemotePairing=async()=>{
+  if(!supabase||remoteBusy)return;
+  setRemoteBusy(true);setRemoteNote('');
+  try{
+   const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'create_pairing_code'}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   setRemoteCode(String(data.code??''));
+   setRemoteNote('One-time pairing code created. It expires in 10 minutes.');
+  }catch(e){setRemoteNote(e instanceof Error?e.message:'Could not create a pairing code.');}
+  finally{setRemoteBusy(false);}
+ };
+ const queueRemote=async(command:{type:string;app?:string;site?:string},label:string)=>{
+  if(!supabase||remoteBusy)return;
+  const device=remoteDevices.find(d=>!d.revoked_at);
+  if(!device){setRemoteNote('Pair your Windows PC first.');return;}
+  setRemoteBusy(true);setRemoteNote('');
+  try{
+   const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'enqueue',device_id:device.id,command}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   await loadRemote();
+   setRemoteNote('Queued for '+device.device_name+': '+label+'. The PC must be awake and online.');
+  }catch(e){setRemoteNote(e instanceof Error?e.message:'Could not queue the remote command.');}
+  finally{setRemoteBusy(false);}
+ };
+ const revokeRemote=async(deviceId:string)=>{
+  if(!supabase||remoteBusy)return;
+  setRemoteBusy(true);
+  try{
+   const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'revoke_device',device_id:deviceId}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   setRemoteNote('Device access revoked. Pair it again to reconnect.');
+   setRemoteCode('');await loadRemote();
+  }catch(e){setRemoteNote(e instanceof Error?e.message:'Could not revoke device.');}
+  finally{setRemoteBusy(false);}
+ };
  const loadWorkspace=async()=>{
   if(!supabase)return;
   const {data:{session}}=await supabase.auth.getSession();
@@ -57,13 +129,15 @@ export default function App(){
   if(r.data)setReminders(r.data as Reminder[]);
   if(a.data)setActions(a.data as ActionRequest[]);
   if(m.data?.length)setMessages(m.data.reverse().map((x:any)=>({role:x.role,text:x.content})) as Message[]);
+  await loadRemote();
  };
  useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'});},[messages]);
  useEffect(()=>{
   if(!supabase)return;
   supabase.auth.getSession().then(({data})=>{if(data.session)loadWorkspace();else setStatus('Signed out');});
-  const {data}=supabase.auth.onAuthStateChange((_e,s)=>{if(s)void loadWorkspace();else{setStatus('Signed out');setProjects([]);setReminders([]);setActions([]);setMessages(starter);}});
-  return ()=>data.subscription.unsubscribe();
+  const {data}=supabase.auth.onAuthStateChange((_e,s)=>{if(s)void loadWorkspace();else{setStatus('Signed out');setProjects([]);setReminders([]);setActions([]);setRemoteDevices([]);setRemoteCommands([]);setMessages(starter);}});
+  const remoteTimer=window.setInterval(()=>{void loadRemote();},7000);
+  return ()=>{data.subscription.unsubscribe();window.clearInterval(remoteTimer);};
  },[]);
  const signIn=async()=>{
   if(!supabase||!email.trim())return;
@@ -89,6 +163,19 @@ export default function App(){
   const q=text.trim();if(!q||busy)return;
   setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
   try{
+   const remoteIntents=parseRemoteCommands(q);
+   if(remoteIntents.length){
+    const device=remoteDevices.find(d=>!d.revoked_at);
+    if(!device)throw new Error('No Windows PC is paired yet. Open Settings > Remote Desktop and pair your laptop first.');
+    const labels:string[]=[];
+    for(const command of remoteIntents){
+     const {data,error}=await supabase!.functions.invoke('anubis-remote',{body:{action:'enqueue',device_id:device.id,command}});
+     if(error)throw error;if(data?.error)throw new Error(data.error);
+     labels.push(command.app??command.site??command.type);
+    }
+    const reply='Remote request queued for '+device.device_name+': '+labels.join(', ')+'. Your laptop must be awake, online, and running ANUBIS-Agent.exe. I will show the result when the agent checks in.';
+    setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);await loadRemote();return;
+   }
    const localMatch=q.match(/^(?:anubis[, ]*)?(?:please\s+)?open\s+(spotify|chrome|edge|youtube|notepad|calculator|file explorer|explorer|vscode|visual studio code)$/i);
    if(localMatch){
     const raw=localMatch[1].toLowerCase();
@@ -190,7 +277,21 @@ export default function App(){
  </section><section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Persistent chat · Voice input and spoken responses</small></div><span className="live"><i className="dot green"/> LIVE</span></div><div className="messages">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><p>{m.text}</p></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}<div ref={bottom}/></div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Workspace data is account-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
  <div className="rightcol">
  <div className="card" id="projects-card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Discover repositories automatically or add one manually. Discovery uses your server-side GitHub token.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button><button className="wideaction discoveraction" onClick={discoverRepositories} disabled={discovering}><RefreshCw size={14}/>{discovering?'Discovering repositories…':'Discover all GitHub repositories'}</button>{discoveryNote&&<small className="formnote">{discoveryNote}</small>}{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div>{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}</div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered</small>}</div>
- <div className="card" id="desktop-card"><div className="cardhead"><b>DESKTOP OPERATOR</b><Radio size={16}/></div><p className="hint">Connect this browser to the ANUBIS agent running on this Windows PC. The session token stays in this tab.</p><input className="compactinput" type="password" value={agentToken} onChange={e=>setAgentToken(e.target.value)} placeholder="Paste one-session agent token"/><small className="formnote">{agentNote}</small><div className="quickgrid"><button className="quick" onClick={async()=>{setAgentBusy(true);try{await launchLocalApp('spotify');}catch(e){setAgentNote(e instanceof Error?e.message:'Agent request failed.');}finally{setAgentBusy(false);}}} disabled={agentBusy}><span>Open Spotify</span><ExternalLink size={14}/></button><button className="quick" onClick={async()=>{setAgentBusy(true);try{await launchLocalApp('browser');}catch(e){setAgentNote(e instanceof Error?e.message:'Agent request failed.');}finally{setAgentBusy(false);}}} disabled={agentBusy}><span>Open browser</span><ExternalLink size={14}/></button></div><small className="hint">Typed commands supported: “open Spotify”, “open YouTube”, “open Notepad”, “open Calculator”, “open File Explorer”, “open VS Code”.</small></div>
+ <div className="card" id="remote-card"><div className="cardhead"><b>REMOTE DESKTOP CONTROL</b><Radio size={16}/></div>
+ <p className="hint">Pair your Windows laptop once. After pairing, commands from your iPhone travel through the encrypted Supabase relay; no router port forwarding is required.</p>
+ <small className="formnote">{remoteNote}</small>
+ {remoteDevices.filter(d=>!d.revoked_at).map(d=><div className="projectitem" key={d.id}><div><b>{d.device_name}</b><small>{d.last_seen_at?'Last connected '+new Date(d.last_seen_at).toLocaleString():'Waiting for first connection'}</small></div><span className="pending">{d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<45000?'ONLINE':'OFFLINE'}</span><button className="textaction" onClick={()=>revokeRemote(d.id)} disabled={remoteBusy}>Revoke</button></div>)}
+ {remoteCode&&<div className="paircode"><small>ONE-TIME PAIRING CODE · EXPIRES IN 10 MINUTES</small><code>{remoteCode}</code><button className="wideaction" onClick={()=>{void navigator.clipboard?.writeText(remoteCode);setRemoteNote('Pairing code copied. Run the pairing command on your Windows laptop.');}}>Copy pairing code</button><p>On the laptop, open the folder containing ANUBIS-Agent.exe and run:</p><code className="paircommand">.\ANUBIS-Agent.exe --pair {remoteCode}</code></div>}
+ <button className="wideaction" onClick={generateRemotePairing} disabled={remoteBusy}>{remoteBusy?'Please wait…':remoteDevices.some(d=>!d.revoked_at)?'Pair another Windows PC':'Generate one-time pairing code'}</button>
+ <div className="quickgrid remotequick">
+  <button className="quick" onClick={()=>queueRemote({type:'launch_app',app:'edge'},'Microsoft Edge')} disabled={remoteBusy}>Open Edge <ExternalLink size={14}/></button>
+  <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'chatgpt'},'ChatGPT in Edge')} disabled={remoteBusy}>Open ChatGPT <ExternalLink size={14}/></button>
+  <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'facebook'},'Facebook in Edge')} disabled={remoteBusy}>Open Facebook <ExternalLink size={14}/></button>
+  <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'content_tracker'},'Content Tracker in Edge')} disabled={remoteBusy}>Open Content Tracker <ExternalLink size={14}/></button>
+ </div>
+ <div className="remotehistory">{remoteCommands.slice(0,5).map(cmd=><div className="projectitem" key={cmd.id}><div><b>{cmd.command.app??cmd.command.site??cmd.command.type}</b><small>{new Date(cmd.created_at).toLocaleString()}{cmd.result?.message?' · '+cmd.result.message:''}</small></div><span className="pending">{cmd.status.toUpperCase()}</span></div>)}</div>
+ <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
+ </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
  <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
