@@ -138,6 +138,7 @@ func openSite(site string) error {
 	if runtime.GOOS != "windows" { return errors.New("website launching is supported on Windows only") }
 	sites := map[string]string{
 		"chatgpt": "https://chatgpt.com/",
+		"sky_posting_chat": "https://chatgpt.com/g/g-p-6ac4a33773408191a8f32e0070906907-for-facebook-post/c/6b039529-3ca8-83ec-ac0a-066d14d71d4e",
 		"facebook": "https://www.facebook.com/",
 		"content_tracker": "https://aarontanofficial.github.io/content-operations-tracker/",
 		"youtube": "https://www.youtube.com/",
