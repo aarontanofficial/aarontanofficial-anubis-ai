@@ -21,7 +21,8 @@ function parseRemoteCommands(text:string){
  if(/\b(calculator|calc)\b/.test(q))add('launch_app','app','calculator');
  if(/\b(file explorer|explorer)\b/.test(q))add('launch_app','app','explorer');
  if(/\b(vs code|visual studio code)\b/.test(q))add('launch_app','app','vscode');
- if(/\b(chatgpt|chat gpt)\b/.test(q))add('open_site','site','chatgpt');
+ if(/(content tracking\s*:\s*posting|facebook post workspace|skytrufiber posting chat|this chatgpt conversation|posting conversation)/i.test(q))add('open_site','site','sky_posting_chat');
+ else if(/\b(chatgpt|chat gpt)\b/.test(q))add('open_site','site','chatgpt');
  if(/\b(facebook|fb)\b/.test(q))add('open_site','site','facebook');
  if(/\b(content tracker|content operations tracker)\b/.test(q))add('open_site','site','content_tracker');
  if(/\b(youtube)\b/.test(q))add('open_site','site','youtube');
