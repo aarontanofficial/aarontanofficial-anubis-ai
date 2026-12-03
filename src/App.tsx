@@ -269,7 +269,7 @@ export default function App(){
   if(chosen)u.voice=chosen;
   u.lang='en-GB';u.rate=.9;u.pitch=.82;u.volume=1;
   u.onstart=()=>setSpeaking(true);
-  u.onend=()=>{setSpeaking(false);if(continuousVoiceRef.current&&voiceOpen){window.setTimeout(()=>{if(continuousVoiceRef.current&&!busy&&!listening)startVoice();},650);}};
+  u.onend=()=>{setSpeaking(false);if(continuousVoiceRef.current&&voiceOpen){window.setTimeout(()=>{if(continuousVoiceRef.current)startVoice();},650);}};
   u.onerror=()=>setSpeaking(false);
   window.speechSynthesis.speak(u);
  };
