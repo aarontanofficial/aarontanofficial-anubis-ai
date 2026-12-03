@@ -396,7 +396,7 @@ Deno.serve(async (req: Request) => {
     return (full.length > 2 && requestContextText.includes(full)) ||
       (short.length > 2 && requestContextText.includes(short));
   });
-  const hasChangeVerb = /\b(fix|edit|change|modify|update|implement|add|remove|refactor|rewrite|build|create)\b/i.test(message);
+  const hasChangeVerb = /\b(fix|edit|change|modify|update|implement|add|remove|refactor|rewrite|build|create|finish|complete)\b/i.test(message);
   const mentionsCodeSurface = /\b(code|file|source|feature|bug|app|website|dashboard|function|component|interface|ui)\b/i.test(message) ||
     /\b(code|file|source|feature|bug|app|website|dashboard|function|component|interface|ui)\b/i.test(recentConversationText);
   const canPrepareCodeChange = hasChangeVerb && (mentionsCodeSurface || mentionsRegisteredRepo);
