@@ -385,14 +385,20 @@ Deno.serve(async (req: Request) => {
   const key = Deno.env.get("GROQ_API_KEY");
   const model = "openai/gpt-oss-20b";
   if (!key) return json({ error: "Groq is not configured. Add GROQ_API_KEY in Supabase Edge Function secrets." }, 503);
+  const recentConversationText = [
+    ...history.map((m) => m.content),
+    ...(recent ?? []).map((m: any) => String(m.content ?? ""))
+  ].join("\\n").toLowerCase();
+  const requestContextText = (message + " " + recentConversationText).toLowerCase();
   const mentionsRegisteredRepo = (projects ?? []).some((p: any) => {
     const full = String(p.name ?? "").toLowerCase();
     const short = full.split("/").pop() ?? full;
-    return (full.length > 2 && message.toLowerCase().includes(full)) ||
-      (short.length > 2 && message.toLowerCase().includes(short));
+    return (full.length > 2 && requestContextText.includes(full)) ||
+      (short.length > 2 && requestContextText.includes(short));
   });
   const hasChangeVerb = /\b(fix|edit|change|modify|update|implement|add|remove|refactor|rewrite|build|create)\b/i.test(message);
-  const mentionsCodeSurface = /\b(code|file|source|feature|bug|app|website|dashboard|function|component|interface|ui)\b/i.test(message);
+  const mentionsCodeSurface = /\b(code|file|source|feature|bug|app|website|dashboard|function|component|interface|ui)\b/i.test(message) ||
+    /\b(code|file|source|feature|bug|app|website|dashboard|function|component|interface|ui)\b/i.test(recentConversationText);
   const canPrepareCodeChange = hasChangeVerb && (mentionsCodeSurface || mentionsRegisteredRepo);
   const canUseGitHubTools = !!token && (githubMention || canPrepareCodeChange);
   const tools = canUseGitHubTools ? githubTools.filter((tool: any) =>
