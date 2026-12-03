@@ -17,7 +17,7 @@ ANUBIS is a Groq-powered personal AI operator with a responsive multi-view web/P
 2. **AI assistant:** Authenticated Groq chat with persistent conversation history and server-side provider credentials.
 3. **GitHub discovery:** Discovers repositories available to the configured GitHub token and registers them in the private workspace. The current discovery call processes up to 1,000 repositories per run.
 4. **Project intelligence:** Reads repository metadata, recent commits and open issues for registered repositories. The current chat snapshot inspects at most eight registered repositories per request; it does not yet inspect every file in every repository.
-5. **Action center:** Stores action requests and audit events. GitHub file edits, commits, pull requests and general action execution are not yet enabled in the assistant backend.
+5. **AI-assisted GitHub changes:** When the user explicitly requests a code change, ANUBIS can read registered repository files, prepare up to five file changes on a separate branch, and open a pull request. It never commits directly to the default branch or merges a pull request. The user reviews the diff and GitHub checks before merging. Secret/config files are blocked from file reads and edits.
 6. **Voice:** Browser speech-to-text and text-to-speech where supported. This is push-to-talk, not always-listening or continuous streaming voice.
 7. **Reminders:** Saves account-scoped reminders. Scheduled push delivery and recurring background execution are not enabled yet.
 8. **Windows desktop bridge (preview):** A portable, user-level agent can launch a fixed allowlist of apps and provide workspace-scoped file operations over loopback. The current web-to-agent connection is local to the same PC; remote iPhone-to-PC command relay is not yet implemented.
@@ -27,7 +27,7 @@ ANUBIS is a Groq-powered personal AI operator with a responsive multi-view web/P
 Keep secrets in Supabase Dashboard → Edge Functions → Secrets. Never place them in `VITE_*` variables or GitHub source.
 
 - `GROQ_API_KEY` — required for AI chat.
-- `GITHUB_TOKEN` — enables repository discovery and read-only GitHub intelligence. Use a fine-grained personal access token limited to the repositories ANUBIS should access. For current read-only features, grant read access to Metadata, Contents, and Issues. Write permissions are not currently used by the deployed assistant.
+- `GITHUB_TOKEN` — enables repository discovery, read-only intelligence, and AI-prepared pull requests. Use a fine-grained personal access token limited to the repositories ANUBIS should access. Grant **Metadata: read**, **Contents: read and write**, and **Pull requests: read and write**. Add **Issues: read** if ANUBIS should inspect issues. Avoid unrelated administration, secrets, webhooks, and workflow permissions. The token remains server-side.
 - Supabase project secrets are managed server-side; never paste them into chat or browser code.
 
 ## Supabase data and security
