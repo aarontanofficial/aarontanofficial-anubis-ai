@@ -1,22 +1,22 @@
 # ANUBIS AI — Personal Intelligence Agent
 
-ANUBIS is a Gemini-powered personal assistant with a responsive web/PWA workspace, persistent conversations, a project registry, read-only GitHub intelligence, reminder storage, and a preview Windows local agent.
+ANUBIS is a Groq-powered personal assistant with a responsive web/PWA workspace, persistent conversations, a project registry, read-only GitHub intelligence, reminder storage, and a preview Windows local agent.
 
 ## Current deployment
 
 - Web/PWA: https://aarontanofficial.github.io/aarontanofficial-anubis-ai/
 - Repository: https://github.com/aarontanofficial/aarontanofficial-anubis-ai
-- AI provider: Google Gemini only (default model `gemini-2.5-flash`)
+- AI provider: Groq (server-side `GROQ_API_KEY`)
 - Backend: Supabase Edge Function `anubis-agent`, JWT verification enabled
 - Autonomy: balanced; read/report/draft operations are automatic; high-impact changes require explicit confirmation.
 
 ## Implemented in this build
 
-1. **Core:** authenticated workspace, Gemini chat, server-side provider key, audit events and RLS-owned records.
+1. **Core:** authenticated workspace, Groq chat, server-side provider key, audit events and RLS-owned records.
 2. **Project intelligence:** project registry and a read-only GitHub connector for registered repositories (repository metadata, recent commits and open issues).
 3. **Action foundation:** action-request queue and audit trail are present. This release does not yet execute GitHub writes or arbitrary commands.
 4. **Voice:** browser speech-to-text and text-to-speech are available where the browser supports them; this is push-to-talk, not always-listening or interruptible streaming voice.
-5. **Windows:** a portable user-level agent preview is provided in `windows-agent/`; it binds to loopback and restricts file access to a dedicated workspace. It is not yet wired into Gemini tool calling in the web app.
+5. **Windows:** a portable user-level agent preview is provided in `windows-agent/`; it binds to loopback and restricts file access to a dedicated workspace. The web app can send approved allowlisted app-launch requests to the local agent when paired with its one-session token.
 6. **Advanced:** conversation persistence and reminder storage are implemented. Scheduled push delivery and recurring background jobs are not enabled yet.
 
 ## Required Supabase Edge Function secrets

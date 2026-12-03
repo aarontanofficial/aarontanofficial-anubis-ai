@@ -14,4 +14,6 @@ The agent is a portable, user-level Windows executable. It does not install a se
 - File paths are restricted to the ANUBIS workspace. No shell or arbitrary command execution exists.
 - File writes require an explicit `confirm: true` request.
 - File read/write payloads are limited to 1 MB.
+- The launch endpoint accepts only fixed application IDs: Spotify, default browser, Chrome, Edge, YouTube, Notepad, Calculator, File Explorer and VS Code. It never accepts arbitrary shell commands or executable paths.
+- The browser-to-agent pairing token is generated at agent startup, displayed once in the terminal, and should be treated like a password. It is held in the current browser tab only.
 - This is a preview bridge, not yet wired into Gemini tool-calling in the web app. Do not place company or customer data in the workspace until your organization approves its use.
