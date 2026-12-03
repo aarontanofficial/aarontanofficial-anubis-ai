@@ -181,9 +181,9 @@ async function githubCreatePullRequest(db: any, ownerId: string, token: string, 
       title: "ANUBIS: " + summary,
       head: branchName,
       base: repo.default_branch,
-      body: "## Proposed by ANUBIS\\n\\n" + summary + "\\n\\nChanged files:\\n" +
-        normalized.map((f: any) => "- `" + f.path + "`").join("\\n") +
-        "\\n\\nThis change was prepared on a separate branch. Review the diff and checks before merging."
+      body: "## Proposed by ANUBIS\n\n" + summary + "\n\nChanged files:\n" +
+        normalized.map((f: any) => "- `" + f.path + "`").join("\n") +
+        "\n\nThis change was prepared on a separate branch. Review the diff and checks before merging."
     });
     await db.from("audit_events").insert({
       owner_id: ownerId,
