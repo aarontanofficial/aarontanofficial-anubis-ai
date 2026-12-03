@@ -224,3 +224,19 @@ header h1{color:#101820}header h1 em{color:#075477}
  .voice-screen{min-height:0;max-height:calc(100dvh - 24px);padding:38px 17px 20px}
  .voice-screen .voice-stage{width:min(100%,330px);height:245px;margin:0 auto 4px}
 }
+
+
+/* Slower, softer motion language across ANUBIS */
+:root{--anubis-motion:cubic-bezier(.22,.68,.2,1)}
+button,a,.card,.overview-tile,.nav,.quick,.iconbtn,.micbtn{transition-duration:.42s!important;transition-timing-function:var(--anubis-motion)!important}
+.thinking span{animation-duration:2.6s!important}
+.micbtn.recording{animation-duration:2.4s!important}
+.voice-orb{animation-duration:5.8s!important}
+.voice-orb.is-listening{animation-duration:3.2s!important}
+.voice-orb.is-thinking{animation-duration:4.2s!important}
+.anubis-stage{transition:filter .7s var(--anubis-motion),transform .7s var(--anubis-motion)}
+.anubis-stage:hover{transform:translateY(-2px)}
+.anubis-canvas{transition:filter .8s var(--anubis-motion)}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
