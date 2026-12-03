@@ -1,7 +1,7 @@
 name: Build ANUBIS Windows Agent
 on:
   push:
-    branches: [main]
+    branches: [main, feature/desktop-operator-phase1-2]
     paths:
       - "windows-agent/**"
       - ".github/workflows/windows-agent.yml"
