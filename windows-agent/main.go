@@ -68,6 +68,8 @@ func main() {
 		targets := map[string]string{
 			"spotify": "spotify:",
 			"browser": "https://www.google.com",
+			"chrome": "chrome",
+			"edge": "msedge",
 			"youtube": "https://www.youtube.com",
 			"notepad": "notepad.exe",
 			"calculator": "calc.exe",
@@ -91,6 +93,7 @@ func cors(w http.ResponseWriter,r *http.Request) {
 	if r.Header.Get("Origin")==appOrigin { w.Header().Set("Access-Control-Allow-Origin",appOrigin); w.Header().Set("Vary","Origin") }
 	w.Header().Set("Access-Control-Allow-Methods","GET, POST, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers","Content-Type, X-ANUBIS-Token")
+	if r.Header.Get("Access-Control-Request-Private-Network") == "true" { w.Header().Set("Access-Control-Allow-Private-Network", "true") }
 	w.Header().Set("Content-Type","application/json")
 }
 func writeJSON(w http.ResponseWriter,status int,v any) { w.WriteHeader(status); _=json.NewEncoder(w).Encode(v) }
