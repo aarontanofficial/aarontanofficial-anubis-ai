@@ -25,7 +25,7 @@ Open the ANUBIS PWA, go to **Settings → Remote Desktop**, or use the AI Assist
 - "Open ChatGPT and Facebook."
 - "Check my Content Tracker."
 
-The assistant converts these recognized requests into allowlisted commands. The command history shows pending, running, completed or failed status. The laptop checks the queue approximately every three seconds.
+The assistant converts these recognized requests into allowlisted commands. The command history shows pending, running, completed or failed status. The laptop checks the queue approximately every ten seconds.
 
 ## Requirements and limitations
 
