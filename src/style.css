@@ -72,9 +72,11 @@ header h1{margin:11px 0 24px}
 .page-settings .metrics,.page-settings .overview-grid,.page-settings .belowgrid,.page-settings .chatpanel{display:none}
 .page-settings .workspace{display:block}
 .page-settings .rightcol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
-.page-settings .rightcol>.card:not(#remote-card):not(#permission-card){display:none}
+.page-settings .rightcol>.card:not(#remote-card):not(#permission-card):not(#clap-card){display:none}
 .page-settings #remote-card,.page-settings #permission-card{padding:24px}
 .page-settings #remote-card{grid-column:1/-1}
+.page-settings #clap-card{grid-column:1/-1;order:2}
+.page-settings #permission-card{order:3}
 @media(max-width:1050px){.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.page-settings .rightcol{grid-template-columns:1fr}}
 @media(max-width:700px){
  .shell{display:block}
