@@ -69,10 +69,20 @@ function decodeBase64Utf8(value: string) {
   return new TextDecoder().decode(bytes);
 }
 
+function isSensitivePath(path: string) {
+  const parts = path.replace(/\\\\/g, "/").split("/");
+  return parts.some((part) => {
+    const name = part.toLowerCase();
+    return name === ".env" || name.startsWith(".env.") ||
+      ["secret", "secrets", "credentials", "id_rsa", "id_ed25519"].includes(name) ||
+      /\\.(pem|p12|key)$/i.test(name);
+  });
+}
+
 async function githubReadFile(db: any, ownerId: string, token: string, args: any) {
   const fullName = String(args.repository ?? "").trim();
   const path = String(args.path ?? "").trim();
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName) || !path || path.startsWith("/") || path.split("/").some((p: string) => p === ".." || p === ".")) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName) || !path || path.startsWith("/") || path.split("/").some((p: string) => p === ".." || p === ".") || isSensitivePath(path)) {
     throw new Error("Provide a registered repository and a safe relative file path.");
   }
   const { parsed, repo } = await registeredRepo(db, ownerId, fullName, token);
@@ -82,14 +92,14 @@ async function githubReadFile(db: any, ownerId: string, token: string, args: any
   if (file.type !== "file" || typeof file.content !== "string") throw new Error("The requested path is not a readable file.");
   const content = decodeBase64Utf8(file.content);
   if (content.length > 120000) throw new Error("The file is larger than the 120 KB assistant read limit.");
-  return { repository: repo.full_name, path, branch: repo.default_branch, sha: file.sha, content };
+  return { repository: repo.full_name, path, branch: repo.default_branch, sha: file.sha, content: content.slice(0, 28000), truncated: content.length > 28000 };
 }
 
 async function githubCreatePullRequest(db: any, ownerId: string, token: string, args: any) {
   const fullName = String(args.repository ?? "").trim();
   const summary = String(args.summary ?? "").trim().slice(0, 180);
   const files = Array.isArray(args.files) ? args.files : [];
-  if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(fullName) || !summary || files.length < 1 || files.length > 5) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName) || !summary || files.length < 1 || files.length > 5) {
     throw new Error("A pull request needs a registered repository, a short summary, and 1–5 changed files.");
   }
   const { parsed, repo } = await registeredRepo(db, ownerId, fullName, token);
@@ -357,9 +367,9 @@ Deno.serve(async (req: Request) => {
       try {
         const args = JSON.parse(String(call?.function?.arguments ?? "{}"));
         if (name === "github_read_file" && token) {
-          toolResult = await githubReadFile(db, user.id, token, args);
+          toolResult = await githubReadFile(db, user.id, token, args);\n          inspectedPaths.add(String(args.repository ?? "").toLowerCase() + "|" + String(args.path ?? ""));
         } else if (name === "github_create_pull_request" && token && canPrepareCodeChange) {
-          toolResult = await githubCreatePullRequest(db, user.id, token, args);
+          const requestedFiles = Array.isArray(args.files) ? args.files : [];\n          const repoKey = String(args.repository ?? "").toLowerCase();\n          if (!requestedFiles.length || requestedFiles.some((file: any) => !inspectedPaths.has(repoKey + "|" + String(file?.path ?? "")))) {\n            throw new Error("Read every file path first before creating a pull request. Inspect existing files or confirm new paths by requesting them.");\n          }\n          toolResult = await githubCreatePullRequest(db, user.id, token, args);
         } else {
           throw new Error("This tool is not enabled for the current request.");
         }
@@ -370,7 +380,7 @@ Deno.serve(async (req: Request) => {
         role: "tool",
         tool_call_id: String(call.id ?? ""),
         name,
-        content: JSON.stringify(toolResult).slice(0, 12000)
+        content: JSON.stringify(toolResult).slice(0, 30000)
       });
     }
   }
