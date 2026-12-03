@@ -212,3 +212,15 @@ header h1{color:#101820}header h1 em{color:#075477}
 .anubis-stage:hover .anubis-canvas{filter:drop-shadow(0 0 32px #23c4ffbb)}
 @media(max-width:700px){.anubis-hero{min-height:540px;flex-direction:column;align-items:stretch;gap:0;padding:24px 20px 12px}.hero-copy{max-width:none}.anubis-stage{align-self:center;flex:0 0 auto;width:min(100%,380px);height:315px;min-width:0;margin-top:5px}.stage-label{right:8%}}
 @media(prefers-reduced-motion:reduce){.anubis-stage *{animation:none!important}}
+
+
+/* ANUBIS voice mode — reuse the same 3D guardian instead of the old orb */
+.voice-screen{max-height:calc(100dvh - 30px);overflow-y:auto;justify-content:flex-start}
+.voice-screen .voice-stage{flex:0 0 auto;width:min(100%,360px);height:285px;min-width:0;margin:0 auto 7px;padding:0 0 13px}
+.voice-screen .voice-stage .anubis-canvas{inset:0 0 18px;height:calc(100% - 18px)}
+.voice-screen .voice-stage .stage-label{right:9%}
+.voice-screen .voice-stage>b{font-size:9px}
+@media(max-width:700px){
+ .voice-screen{min-height:0;max-height:calc(100dvh - 24px);padding:38px 17px 20px}
+ .voice-screen .voice-stage{width:min(100%,330px);height:245px;margin:0 auto 4px}
+}
