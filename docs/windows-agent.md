@@ -13,7 +13,7 @@ The portable Windows agent connects your laptop to ANUBIS through an outbound HT
    ```powershell
    .\ANUBIS-Agent.exe --pair YOUR_ONE_TIME_CODE
    ```
-7. After pairing, the agent saves its per-device credential under the current Windows user's application-data folder. Keep the agent window open.
+7. After pairing, the agent saves its per-device credential under the current Windows user's application-data folder. Keep the agent window open.\n8. Optional: keep the executable in a permanent folder, then run `.\ANUBIS-Agent.exe --install-startup` to start it automatically at the next Windows sign-in. This writes a user-level Startup entry and does not require administrator access. Run `.\ANUBIS-Agent.exe --remove-startup` to undo it.
 
 The pairing code is not the long-term device credential. The agent stores the credential locally; it is never displayed in the browser or sent back to the PWA. If you lose the laptop or want to disconnect it, select **Revoke** beside that device in ANUBIS.
 
@@ -36,7 +36,7 @@ The assistant converts these recognized requests into allowlisted commands. The 
 - Allowed websites: ChatGPT, Facebook, YouTube, Google and the ANUBIS Content Tracker.
 - No arbitrary shell/PowerShell execution, file transfer, remote desktop viewing, keystroke capture, microphone access, or unattended login is implemented.
 - Commands only open the selected application or website. Opening the Content Tracker does not itself inspect its private data.
-- Keep the laptop awake and plugged in if you need it reachable while away. Windows power settings and company security policies remain in control.
+- Keep the laptop awake and plugged in if you need it reachable while away. Installing startup does not prevent Windows from sleeping. Windows power settings and company security policies remain in control.
 
 ## Security model
 
