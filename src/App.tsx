@@ -6,7 +6,7 @@ type Message={role:'user'|'assistant';text:string};
 type Project={id:string;name:string;description?:string|null;repository_url?:string|null;status:string;source_type:string};
 type Reminder={id:string;title:string;due_at?:string|null;status:string;recurrence:string};
 type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
-const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Connect a GitHub repository and I can prepare read-only project reports. I will ask before sensitive changes."}];
+const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I will request approval before sensitive changes. I will ask before sensitive changes."}];
 
 export default function App(){
  const [messages,setMessages]=useState<Message[]>(starter);
@@ -28,6 +28,8 @@ export default function App(){
  const [actionNote,setActionNote]=useState('');
  const [repoUrl,setRepoUrl]=useState('');
  const [projectBusy,setProjectBusy]=useState(false);
+ const [discovering,setDiscovering]=useState(false);
+ const [discoveryNote,setDiscoveryNote]=useState('');
  const [projectNote,setProjectNote]=useState('');
  const [agentToken,setAgentToken]=useState('');
  const [agentNote,setAgentNote]=useState('Agent not paired');
@@ -118,6 +120,24 @@ export default function App(){
   }catch(e){setProjectNote(e instanceof Error?e.message:'Could not connect repository.');}
   finally{setProjectBusy(false);}
  };
+ const discoverRepositories=async()=>{
+  if(!supabase||discovering)return;
+  setDiscovering(true);setDiscoveryNote('');
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session)throw new Error('Sign in before discovering repositories.');
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{action:'github_repos'}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   const repos=Array.isArray(data?.repositories)?data.repositories:[];
+   if(!repos.length){setDiscoveryNote('No accessible repositories were returned. Check GITHUB_TOKEN permissions.');return;}
+   const records=repos.map((r:any)=>({owner_id:session.user.id,name:r.full_name,description:r.description??null,source_type:'github',external_id:String(r.id),repository_url:r.html_url,status:r.archived?'archived':'active'}));
+   const {error:saveError}=await supabase.from('projects').upsert(records,{onConflict:'owner_id,external_id'});
+   if(saveError)throw saveError;
+   setDiscoveryNote('Discovered and registered '+repos.length+' repositories.');
+   await loadWorkspace();
+  }catch(e){setDiscoveryNote(e instanceof Error?e.message:'Repository discovery failed.');}
+  finally{setDiscovering(false);}
+ };
  const addReminder=async()=>{
   if(!reminderTitle.trim()||!supabase||reminderBusy)return;
   setReminderBusy(true);setReminderNote('');
@@ -161,7 +181,7 @@ export default function App(){
  <section className="metrics"><div className="metric"><span>AGENT STATUS</span><b><i className="dot green"/> Ready</b><small>Authenticated cloud assistant</small></div><div className="metric"><span>REGISTERED PROJECTS</span><b>{projects.length} projects</b><small>GitHub read-only intelligence</small></div><div className="metric"><span>PENDING ACTIONS</span><b>{actions.filter(a=>a.status==='pending'||a.status==='awaiting_approval').length}</b><small>Nothing executes without approval</small></div><div className="metric"><span>AI SERVICE</span><b>Groq</b><small>Server-side API key</small></div></section>
  <section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Persistent chat · Voice input and spoken responses</small></div><span className="live"><i className="dot green"/> LIVE</span></div><div className="messages">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><p>{m.text}</p></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}<div ref={bottom}/></div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Workspace data is account-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
  <div className="rightcol">
- <div className="card" id="projects-card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Register repositories you want ANUBIS to inspect. GitHub access is read-only.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button>{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div>{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}</div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered</small>}</div>
+ <div className="card" id="projects-card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Discover repositories automatically or add one manually. Discovery uses your server-side GitHub token.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button><button className="wideaction discoveraction" onClick={discoverRepositories} disabled={discovering}><RefreshCw size={14}/>{discovering?'Discovering repositories…':'Discover all GitHub repositories'}</button>{discoveryNote&&<small className="formnote">{discoveryNote}</small>}{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div>{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}</div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered</small>}</div>
  <div className="card"><div className="cardhead"><b>DESKTOP OPERATOR</b><Radio size={16}/></div><p className="hint">Connect this browser to the ANUBIS agent running on this Windows PC. The session token stays in this tab.</p><input className="compactinput" type="password" value={agentToken} onChange={e=>setAgentToken(e.target.value)} placeholder="Paste one-session agent token"/><small className="formnote">{agentNote}</small><div className="quickgrid"><button className="quick" onClick={async()=>{setAgentBusy(true);try{await launchLocalApp('spotify');}catch(e){setAgentNote(e instanceof Error?e.message:'Agent request failed.');}finally{setAgentBusy(false);}}} disabled={agentBusy}><span>Open Spotify</span><ExternalLink size={14}/></button><button className="quick" onClick={async()=>{setAgentBusy(true);try{await launchLocalApp('browser');}catch(e){setAgentNote(e instanceof Error?e.message:'Agent request failed.');}finally{setAgentBusy(false);}}} disabled={agentBusy}><span>Open browser</span><ExternalLink size={14}/></button></div><small className="hint">Typed commands supported: “open Spotify”, “open YouTube”, “open Notepad”, “open Calculator”, “open File Explorer”, “open VS Code”.</small></div>
  <div className="card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
  <div className="card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
