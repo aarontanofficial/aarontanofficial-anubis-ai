@@ -408,7 +408,7 @@ export default function App(){
   };
   begin();
   return()=>{stopped=true;if(retry)window.clearTimeout(retry);try{wakeRecognition.current?.stop();}catch{}wakeRecognition.current=null;};
- },[wakeEnabled,voiceOpen,listening,speaking,busy]);
+ },[wakeEnabled,clapEnabled,voiceOpen,listening,speaking,busy]);
 
  useEffect(()=>{
   if(!clapEnabled||wakeEnabled||voiceOpen||listening||speaking||busy)return;
@@ -451,7 +451,7 @@ export default function App(){
   const clapFirst={current:0};
   void run();
   return ()=>{stopped=true;cancelAnimationFrame(clapFrame.current);clapStream.current?.getTracks().forEach(t=>t.stop());clapStream.current=null;void clapAudio.current?.close();clapAudio.current=null;};
- },[clapEnabled]);
+ },[clapEnabled,wakeEnabled,voiceOpen,listening,speaking,busy]);
 
  const addActionRequest=async()=>{
   if(!actionSummary.trim()||!supabase||actionBusy)return;
