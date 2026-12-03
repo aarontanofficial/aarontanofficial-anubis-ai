@@ -192,6 +192,25 @@ func pollRemote(cfg remoteConfig) {
 		if err != nil { log.Printf("Could not report command result: %v", err) }
 	}
 }
+func startupScriptPath() (string, error) {
+	appData := os.Getenv("APPDATA")
+	if appData == "" { return "", errors.New("Windows APPDATA folder is unavailable") }
+	dir := filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup")
+	if err := os.MkdirAll(dir, 0700); err != nil { return "", err }
+	return filepath.Join(dir, "ANUBIS-Agent.vbs"), nil
+}
+func installStartup() error {
+	exe, err := os.Executable(); if err != nil { return err }
+	path, err := startupScriptPath(); if err != nil { return err }
+	line := "CreateObject(\"WScript.Shell\").Run Chr(34) & \"" + strings.ReplaceAll(exe, "\"", "") + "\" & Chr(34), 0, False\r\n"
+	return os.WriteFile(path, []byte(line), 0600)
+}
+func removeStartup() error {
+	path, err := startupScriptPath(); if err != nil { return err }
+	err = os.Remove(path)
+	if errors.Is(err, os.ErrNotExist) { return nil }
+	return err
+}
 func main() {
 	if err := os.MkdirAll(workspace(), 0700); err != nil { log.Fatal(err) }
 	if runtime.GOOS != "windows" { log.Fatal("This desktop agent is intended for Windows.") }
