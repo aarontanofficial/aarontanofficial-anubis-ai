@@ -1,19 +1,49 @@
-# ANUBIS Windows Agent (preview)
+# ANUBIS Windows Remote Agent
 
-The agent is a portable, user-level Windows executable. It does not install a service, driver, browser extension, scheduled task, or administrator-level component.
+The portable Windows agent connects your laptop to ANUBIS through an outbound HTTPS connection to Supabase. No inbound firewall rule, router port-forwarding, administrator installation, VPN, or public IP is required.
 
-## Build and run
-1. Download the `ANUBIS-Windows-Agent` artifact from the repository's GitHub Actions run.
-2. Extract `ANUBIS-Agent.exe` and run it as your normal Windows user.
-3. It creates `Documents\\ANUBIS Workspace` (or the folder in `ANUBIS_WORKSPACE`) and listens only on `127.0.0.1:17840`.
-4. It prints a random one-session token. Keep the token private and close the process when finished.
+## Pair from your iPhone
 
-## Security limits
-- The HTTP server binds to loopback only.
-- Browser requests are accepted only from the ANUBIS GitHub Pages origin and require the session token.
-- File paths are restricted to the ANUBIS workspace. No shell or arbitrary command execution exists.
-- File writes require an explicit `confirm: true` request.
-- File read/write payloads are limited to 1 MB.
-- The launch endpoint accepts only fixed application IDs: Spotify, default browser, Chrome, Edge, YouTube, Notepad, Calculator, File Explorer and VS Code. It never accepts arbitrary shell commands or executable paths.
-- The browser-to-agent pairing token is generated at agent startup, displayed once in the terminal, and should be treated like a password. It is held in the current browser tab only.
-- This is a preview bridge, not yet wired into Gemini tool-calling in the web app. Do not place company or customer data in the workspace until your organization approves its use.
+1. Open the ANUBIS PWA and sign in.
+2. Open **Settings → Remote Desktop**.
+3. Select **Generate one-time pairing code**. The code expires after 10 minutes and can only be used once.
+4. Download the latest **ANUBIS-Windows-Agent** artifact from [GitHub Actions](https://github.com/aarontanofficial/aarontanofficial-anubis-ai/actions/workflows/windows-agent.yml).
+5. Extract `ANUBIS-Agent.exe` to a folder on the Windows laptop.
+6. Open PowerShell in that folder and run the command shown by ANUBIS, replacing the example code:
+   ```powershell
+   .\ANUBIS-Agent.exe --pair YOUR_ONE_TIME_CODE
+   ```
+7. After pairing, the agent saves its per-device credential under the current Windows user's application-data folder. Keep the agent window open.
+
+The pairing code is not the long-term device credential. The agent stores the credential locally; it is never displayed in the browser or sent back to the PWA. If you lose the laptop or want to disconnect it, select **Revoke** beside that device in ANUBIS.
+
+## Use from iPhone
+
+Open the ANUBIS PWA, go to **Settings → Remote Desktop**, or use the AI Assistant with commands such as:
+
+- "Open Edge on my laptop."
+- "Open ChatGPT and Facebook."
+- "Check my Content Tracker."
+
+The assistant converts these recognized requests into allowlisted commands. The command history shows pending, running, completed or failed status. The laptop checks the queue approximately every three seconds.
+
+## Requirements and limitations
+
+- Windows 10/11 x64, internet connection, and the agent process running.
+- The laptop must be powered on and awake. Sleep, hibernation, shutdown, or loss of internet prevents command execution. The agent cannot power on or wake a sleeping laptop.
+- The agent opens sites in Microsoft Edge and uses the existing Windows browser profile where Edge is already configured.
+- Allowed applications: Edge, Chrome, Spotify, Notepad, Calculator, File Explorer and VS Code.
+- Allowed websites: ChatGPT, Facebook, YouTube, Google and the ANUBIS Content Tracker.
+- No arbitrary shell/PowerShell execution, file transfer, remote desktop viewing, keystroke capture, microphone access, or unattended login is implemented.
+- Commands only open the selected application or website. Opening the Content Tracker does not itself inspect its private data.
+- Keep the laptop awake and plugged in if you need it reachable while away. Windows power settings and company security policies remain in control.
+
+## Security model
+
+- A 128-bit, one-use pairing code expires after 10 minutes.
+- The device receives a separate random 256-bit credential. Only its SHA-256 hash is stored in Supabase.
+- The Windows agent initiates outbound HTTPS polling; no inbound listener is exposed to the internet.
+- Each device is scoped to the ANUBIS account that paired it.
+- The server validates every command against fixed app/site allowlists; the agent independently validates the same allowlists.
+- Device revocation blocks subsequent polling and cancels pending commands.
+- Remote commands and outcomes are recorded in the ANUBIS audit log.
