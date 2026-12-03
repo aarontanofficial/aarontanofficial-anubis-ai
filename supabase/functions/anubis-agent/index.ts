@@ -87,6 +87,28 @@ function isSafeRelativePath(path: string) {
     !isSensitivePath(path);
 }
 
+async function githubListFiles(db: any, ownerId: string, token: string, args: any) {
+  const fullName = String(args.repository ?? "").trim();
+  const path = String(args.path ?? "").trim();
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName) || (path && !isSafeRelativePath(path))) {
+    throw new Error("Provide a registered repository and a safe relative directory path.");
+  }
+  const { parsed, repo } = await registeredRepo(db, ownerId, fullName, token);
+  const encodedPath = path ? "/" + path.split("/").map(encodeURIComponent).join("/") : "";
+  const result = await githubRequest("/repos/" + encodeURIComponent(parsed.owner) + "/" + encodeURIComponent(parsed.name) +
+    "/contents" + encodedPath + "?ref=" + encodeURIComponent(repo.default_branch), token);
+  if (!Array.isArray(result)) {
+    if (result.type !== "file" || isSensitivePath(String(result.path ?? ""))) throw new Error("The requested path is not a safe file or directory listing.");
+    return { repository: repo.full_name, path, entries: [{ name: result.name, path: result.path, type: result.type, size: result.size }] };
+  }
+  return {
+    repository: repo.full_name,
+    path,
+    entries: result.filter((item: any) => !isSensitivePath(String(item.path ?? ""))).slice(0, 100)
+      .map((item: any) => ({ name: item.name, path: item.path, type: item.type, size: item.size, sha: item.sha }))
+  };
+}
+
 async function githubReadFile(db: any, ownerId: string, token: string, args: any) {
   const fullName = String(args.repository ?? "").trim();
   const path = String(args.path ?? "").trim();
@@ -183,6 +205,22 @@ const githubTools = [
           path: { type: "string", description: "Relative file path in the repository." }
         },
         required: ["repository", "path"],
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "github_list_files",
+      description: "List files and directories in a registered GitHub repository. Use this to discover the project structure before reading relevant files.",
+      parameters: {
+        type: "object",
+        properties: {
+          repository: { type: "string", description: "Repository full name, owner/repo." },
+          path: { type: "string", description: "Optional relative directory path. Empty means repository root." }
+        },
+        required: ["repository"],
         additionalProperties: false
       }
     }
@@ -395,6 +433,8 @@ Deno.serve(async (req: Request) => {
         if (name === "github_read_file" && token) {
           toolResult = await githubReadFile(db, user.id, token, args);
           inspectedPaths.add(String(args.repository ?? "").toLowerCase() + "|" + String(args.path ?? ""));
+        } else if (name === "github_list_files" && token) {
+          toolResult = await githubListFiles(db, user.id, token, args);
         } else if (name === "github_create_pull_request" && token && canPrepareCodeChange) {
           const requestedFiles = Array.isArray(args.files) ? args.files : [];
           const repoKey = String(args.repository ?? "").toLowerCase();
