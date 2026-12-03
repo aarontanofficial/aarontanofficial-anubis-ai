@@ -449,7 +449,7 @@ Deno.serve(async (req: Request) => {
         } else if (name === "github_create_pull_request" && token && canPrepareCodeChange) {
           const requestedFiles = Array.isArray(args.files) ? args.files : [];
           const repoKey = String(args.repository ?? "").toLowerCase();
-          if (!requestedFiles.length || requestedFiles.some((file: any) => !inspectedPaths.has(repoKey + "|" + String(file?.path ?? "")))) {
+          if (!requestedFiles.length || requestedFiles.some((file: any) => !inspectedPaths.has(repoKey + "|" + String(file?.path ?? "")) || inspectedPaths.get(repoKey + "|" + String(file?.path ?? "")) === true)) {
             throw new Error("Read every file path first before creating a pull request. Inspect existing files or confirm new paths by requesting them.");
           }
           toolResult = await githubCreatePullRequest(db, user.id, token, args);
