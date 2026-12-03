@@ -10,21 +10,21 @@ type RemoteDevice={id:string;device_name:string;created_at:string;last_seen_at?:
 type RemoteCommand={id:string;device_id:string;command:{type:string;app?:string;site?:string};status:string;result?:{message?:string}|null;created_at:string};
 function parseRemoteCommands(text:string){
  const q=text.toLowerCase();
- if(!/\\b(open|launch|start|visit|go to|check)\\b/.test(q))return [] as Array<Record<string,string>>;
+ if(!/\b(open|launch|start|visit|go to|check)\b/.test(q))return [] as Array<Record<string,string>>;
  const commands:Array<Record<string,string>>=[];
  const add=(type:string,key:string,value:string)=>{if(!commands.some(x=>x.type===type&&x[key]===value))commands.push({type,[key]:value});};
- if(/\\b(edge|microsoft edge)\\b/.test(q))add('launch_app','app','edge');
- if(/\\b(chrome|google chrome)\\b/.test(q))add('launch_app','app','chrome');
- if(/\\b(spotify)\\b/.test(q))add('launch_app','app','spotify');
- if(/\\b(notepad)\\b/.test(q))add('launch_app','app','notepad');
- if(/\\b(calculator|calc)\\b/.test(q))add('launch_app','app','calculator');
- if(/\\b(file explorer|explorer)\\b/.test(q))add('launch_app','app','explorer');
- if(/\\b(vs code|visual studio code)\\b/.test(q))add('launch_app','app','vscode');
- if(/\\b(chatgpt|chat gpt)\\b/.test(q))add('open_site','site','chatgpt');
- if(/\\b(facebook|fb)\\b/.test(q))add('open_site','site','facebook');
- if(/\\b(content tracker|content operations tracker)\\b/.test(q))add('open_site','site','content_tracker');
- if(/\\b(youtube)\\b/.test(q))add('open_site','site','youtube');
- if(/\\b(google)\\b/.test(q))add('open_site','site','google');
+ if(/\b(edge|microsoft edge)\b/.test(q))add('launch_app','app','edge');
+ if(/\b(chrome|google chrome)\b/.test(q))add('launch_app','app','chrome');
+ if(/\b(spotify)\b/.test(q))add('launch_app','app','spotify');
+ if(/\b(notepad)\b/.test(q))add('launch_app','app','notepad');
+ if(/\b(calculator|calc)\b/.test(q))add('launch_app','app','calculator');
+ if(/\b(file explorer|explorer)\b/.test(q))add('launch_app','app','explorer');
+ if(/\b(vs code|visual studio code)\b/.test(q))add('launch_app','app','vscode');
+ if(/\b(chatgpt|chat gpt)\b/.test(q))add('open_site','site','chatgpt');
+ if(/\b(facebook|fb)\b/.test(q))add('open_site','site','facebook');
+ if(/\b(content tracker|content operations tracker)\b/.test(q))add('open_site','site','content_tracker');
+ if(/\b(youtube)\b/.test(q))add('open_site','site','youtube');
+ if(/\b(google)\b/.test(q))add('open_site','site','google');
  return commands;
 }
 const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I can research, report, and prepare changes while keeping sensitive operations behind your approval."}];
@@ -70,6 +70,7 @@ export default function App(){
 
  const loadRemote=async()=>{
   if(!supabase)return;
+  const {data:{session}}=await supabase.auth.getSession();if(!session)return;
   const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'list'}});
   if(error||data?.error){setRemoteNote(data?.error||'Remote status unavailable.');return;}
   const devices=(data?.devices??[]) as RemoteDevice[];
@@ -97,8 +98,8 @@ export default function App(){
   try{
    const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'enqueue',device_id:device.id,command}});
    if(error)throw error;if(data?.error)throw new Error(data.error);
-   setRemoteNote('Queued for '+device.device_name+': '+label+'. The PC must be awake and online.');
    await loadRemote();
+   setRemoteNote('Queued for '+device.device_name+': '+label+'. The PC must be awake and online.');
   }catch(e){setRemoteNote(e instanceof Error?e.message:'Could not queue the remote command.');}
   finally{setRemoteBusy(false);}
  };
@@ -135,7 +136,8 @@ export default function App(){
   if(!supabase)return;
   supabase.auth.getSession().then(({data})=>{if(data.session)loadWorkspace();else setStatus('Signed out');});
   const {data}=supabase.auth.onAuthStateChange((_e,s)=>{if(s)void loadWorkspace();else{setStatus('Signed out');setProjects([]);setReminders([]);setActions([]);setRemoteDevices([]);setRemoteCommands([]);setMessages(starter);}});
-  return ()=>data.subscription.unsubscribe();
+  const remoteTimer=window.setInterval(()=>{void loadRemote();},7000);
+  return ()=>{data.subscription.unsubscribe();window.clearInterval(remoteTimer);};
  },[]);
  const signIn=async()=>{
   if(!supabase||!email.trim())return;
