@@ -29,6 +29,9 @@ export default function App(){
  const [repoUrl,setRepoUrl]=useState('');
  const [projectBusy,setProjectBusy]=useState(false);
  const [projectNote,setProjectNote]=useState('');
+ const [agentToken,setAgentToken]=useState('');
+ const [agentNote,setAgentNote]=useState('Agent not paired');
+ const [agentBusy,setAgentBusy]=useState(false);
  const [reminderTitle,setReminderTitle]=useState('');
  const [reminderDue,setReminderDue]=useState('');
  const [reminderBusy,setReminderBusy]=useState(false);
@@ -72,10 +75,26 @@ export default function App(){
   window.speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(text);u.rate=1;u.pitch=.95;window.speechSynthesis.speak(u);
  };
+ const launchLocalApp=async(app:string)=>{
+  if(!agentToken.trim())throw new Error('Enter the one-session token shown by ANUBIS-Agent.exe first.');
+  const response=await fetch('http://127.0.0.1:17840/api/launch',{method:'POST',headers:{'Content-Type':'application/json','X-ANUBIS-Token':agentToken.trim()},body:JSON.stringify({app})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'Could not reach the ANUBIS desktop agent. Make sure it is running on this PC.');
+  setAgentNote('Connected · launched '+app);
+  return data;
+ };
  const send=async(text=input)=>{
   const q=text.trim();if(!q||busy)return;
   setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
   try{
+   const localMatch=q.match(/^(?:anubis[, ]*)?(?:please\\s+)?open\\s+(spotify|chrome|edge|youtube|notepad|calculator|file explorer|explorer|vscode|visual studio code)$/i);
+   if(localMatch){
+    const raw=localMatch[1].toLowerCase();
+    const app=raw==='file explorer'?'explorer':raw==='visual studio code'?'vscode':raw;
+    await launchLocalApp(app);
+    const reply='Certainly. I sent the launch request for '+app+'.';
+    setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
+   }
    if(!supabase)throw new Error('Supabase is not configured.');
    const {data:{session}}=await supabase.auth.getSession();
    if(!session)throw new Error('Sign in to use ANUBIS.');
@@ -143,6 +162,7 @@ export default function App(){
  <section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Persistent chat · Voice input and spoken responses</small></div><span className="live"><i className="dot green"/> LIVE</span></div><div className="messages">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><p>{m.text}</p></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}<div ref={bottom}/></div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Workspace data is account-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
  <div className="rightcol">
  <div className="card" id="projects-card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Register repositories you want ANUBIS to inspect. GitHub access is read-only.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button>{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div>{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}</div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered</small>}</div>
+ <div className="card"><div className="cardhead"><b>DESKTOP OPERATOR</b><Radio size={16}/></div><p className="hint">Connect this browser to the ANUBIS agent running on this Windows PC. The session token stays in this tab.</p><input className="compactinput" type="password" value={agentToken} onChange={e=>setAgentToken(e.target.value)} placeholder="Paste one-session agent token"/><small className="formnote">{agentNote}</small><div className="quickgrid"><button className="quick" onClick={async()=>{setAgentBusy(true);try{await launchLocalApp('spotify');}catch(e){setAgentNote(e instanceof Error?e.message:'Agent request failed.');}finally{setAgentBusy(false);}}} disabled={agentBusy}><span>Open Spotify</span><ExternalLink size={14}/></button><button className="quick" onClick={async()=>{setAgentBusy(true);try{await launchLocalApp('browser');}catch(e){setAgentNote(e instanceof Error?e.message:'Agent request failed.');}finally{setAgentBusy(false);}}} disabled={agentBusy}><span>Open browser</span><ExternalLink size={14}/></button></div><small className="hint">Typed commands supported: “open Spotify”, “open YouTube”, “open Notepad”, “open Calculator”, “open File Explorer”, “open VS Code”.</small></div>
  <div className="card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
  <div className="card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
