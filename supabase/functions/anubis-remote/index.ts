@@ -93,6 +93,8 @@ Deno.serve(async (req: Request) => {
     await admin.from("anubis_remote_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
 
     if (action === "poll") {
+      const staleBefore = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      await admin.from("anubis_remote_commands").update({ status: "failed", result: { success: false, message: "Command expired after 24 hours without execution." }, completed_at: new Date().toISOString() }).eq("device_id", device.id).eq("status", "pending").lt("created_at", staleBefore);
       const { data: pending, error: pollError } = await admin.from("anubis_remote_commands")
         .select("id,command,created_at").eq("device_id", device.id).eq("status", "pending")
         .order("created_at", { ascending: true }).limit(1).maybeSingle();
