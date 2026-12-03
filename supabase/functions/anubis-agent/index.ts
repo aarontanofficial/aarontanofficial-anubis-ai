@@ -76,8 +76,14 @@ Deno.serve(async (req: Request) => {
     const token = Deno.env.get("GITHUB_TOKEN");
     if (!token) return json({ error: "GitHub is not connected. Configure GITHUB_TOKEN in Supabase Edge Function secrets." }, 503);
     try {
-      const repos = await githubRequest("/user/repos?sort=updated&per_page=50&affiliation=owner,collaborator,organization_member", token);
-      return json({ repositories: (Array.isArray(repos) ? repos : []).map((r: any) => ({ id: r.id, full_name: r.full_name, description: r.description, html_url: r.html_url, private: r.private, updated_at: r.updated_at, archived: r.archived })) });
+      const all: any[] = [];
+      for (let page = 1; page <= 10; page++) {
+        const batch = await githubRequest("/user/repos?sort=updated&per_page=100&page=" + page + "&affiliation=owner,collaborator,organization_member", token);
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        all.push(...batch);
+        if (batch.length < 100) break;
+      }
+      return json({ repositories: all.map((r: any) => ({ id: r.id, full_name: r.full_name, description: r.description, html_url: r.html_url, private: r.private, updated_at: r.updated_at, archived: r.archived })), count: all.length, complete: all.length < 1000 });
     } catch (e) { return json({ error: e instanceof Error ? e.message : "GitHub request failed." }, 502); }
   }
 
