@@ -21,7 +21,7 @@ function parseRemoteCommands(text:string){
  if(/\b(calculator|calc)\b/.test(q))add('launch_app','app','calculator');
  if(/\b(file explorer|explorer)\b/.test(q))add('launch_app','app','explorer');
  if(/\b(vs code|visual studio code)\b/.test(q))add('launch_app','app','vscode');
- if(/(content tracking\s*:\s*posting|facebook post workspace|skytrufiber posting chat|this chatgpt conversation|posting conversation)/i.test(q))add('open_site','site','sky_posting_chat');
+ if(/(content tracking\s*:\s*posting|facebook post workspace|skytrufiber posting chat|sky.*posting.*chat|facebook.*post.*chat|posting.*chat|this chatgpt conversation)/i.test(q))add('open_site','site','sky_posting_chat');
  else if(/\b(chatgpt|chat gpt)\b/.test(q))add('open_site','site','chatgpt');
  if(/\b(facebook|fb)\b/.test(q))add('open_site','site','facebook');
  if(/\b(content tracker|content operations tracker)\b/.test(q))add('open_site','site','content_tracker');
@@ -427,6 +427,7 @@ export default function App(){
  <button className="wideaction" onClick={generateRemotePairing} disabled={remoteBusy}>{remoteBusy?'Please wait…':remoteDevices.some(d=>!d.revoked_at)?'Pair another Windows PC':'Generate one-time pairing code'}</button>
  <div className="quickgrid remotequick">
   <button className="quick" onClick={()=>queueRemote({type:'launch_app',app:'edge'},'Microsoft Edge')} disabled={remoteBusy}>Open Edge <ExternalLink size={14}/></button>
+  <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'sky_posting_chat'},'SKY TruFiber Facebook-post chat in Edge')} disabled={remoteBusy}>Open SKY Posting Chat <ExternalLink size={14}/></button>
   <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'chatgpt'},'ChatGPT in Edge')} disabled={remoteBusy}>Open ChatGPT <ExternalLink size={14}/></button>
   <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'facebook'},'Facebook in Edge')} disabled={remoteBusy}>Open Facebook <ExternalLink size={14}/></button>
   <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'content_tracker'},'Content Tracker in Edge')} disabled={remoteBusy}>Open Content Tracker <ExternalLink size={14}/></button>
