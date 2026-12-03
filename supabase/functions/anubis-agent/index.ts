@@ -159,37 +159,42 @@ async function githubCreatePullRequest(db: any, ownerId: string, token: string, 
   const baseRef = await githubRequest(base + "/git/ref/heads/" + encodeURIComponent(repo.default_branch), token);
   const branchName = "anubis/ai-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
   await githubRequest(base + "/git/refs", token, "POST", { ref: "refs/heads/" + branchName, sha: baseRef.object.sha });
-  for (const file of normalized) {
-    const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
-    let existingSha: string | undefined;
-    try {
-      const existing = await githubRequest(base + "/contents/" + encodedPath + "?ref=" + encodeURIComponent(branchName), token);
-      if (existing.type === "file") existingSha = existing.sha;
-    } catch (e) {
-      if (!(e instanceof Error) || !e.message.includes("HTTP 404")) throw e;
+  try {
+    for (const file of normalized) {
+      const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
+      let existingSha: string | undefined;
+      try {
+        const existing = await githubRequest(base + "/contents/" + encodedPath + "?ref=" + encodeURIComponent(branchName), token);
+        if (existing.type === "file") existingSha = existing.sha;
+      } catch (e) {
+        if (!(e instanceof Error) || !e.message.includes("HTTP 404")) throw e;
+      }
+      const payload: Record<string, unknown> = {
+        message: "ANUBIS: " + summary,
+        content: encodeBase64Utf8(file.content),
+        branch: branchName,
+      };
+      if (existingSha) payload.sha = existingSha;
+      await githubRequest(base + "/contents/" + encodedPath, token, "PUT", payload);
     }
-    const payload: Record<string, unknown> = {
-      message: "ANUBIS: " + summary,
-      content: encodeBase64Utf8(file.content),
-      branch: branchName,
-    };
-    if (existingSha) payload.sha = existingSha;
-    await githubRequest(base + "/contents/" + encodedPath, token, "PUT", payload);
+    const pr = await githubRequest(base + "/pulls", token, "POST", {
+      title: "ANUBIS: " + summary,
+      head: branchName,
+      base: repo.default_branch,
+      body: "## Proposed by ANUBIS\\n\\n" + summary + "\\n\\nChanged files:\\n" +
+        normalized.map((f: any) => "- `" + f.path + "`").join("\\n") +
+        "\\n\\nThis change was prepared on a separate branch. Review the diff and checks before merging."
+    });
+    await db.from("audit_events").insert({
+      owner_id: ownerId,
+      event_type: "github.pull_request.created",
+      details: { repository: repo.full_name, pull_request: pr.html_url, branch: branchName, files: normalized.map((f: any) => f.path) }
+    });
+    return { created: true, repository: repo.full_name, branch: branchName, pull_request: pr.html_url, number: pr.number, files: normalized.map((f: any) => f.path) };
+  } catch (e) {
+    try { await githubRequest(base + "/git/refs/heads/" + encodeURIComponent(branchName), token, "DELETE"); } catch { /* best-effort cleanup */ }
+    throw e;
   }
-  const pr = await githubRequest(base + "/pulls", token, "POST", {
-    title: "ANUBIS: " + summary,
-    head: branchName,
-    base: repo.default_branch,
-    body: "## Proposed by ANUBIS\n\n" + summary + "\n\nChanged files:\n" +
-      normalized.map((f: any) => "- `" + f.path + "`").join("\n") +
-      "\n\nThis change was prepared on a separate branch. Review the diff and checks before merging."
-  });
-  await db.from("audit_events").insert({
-    owner_id: ownerId,
-    event_type: "github.pull_request.created",
-    details: { repository: repo.full_name, pull_request: pr.html_url, branch: branchName, files: normalized.map((f: any) => f.path) }
-  });
-  return { created: true, repository: repo.full_name, branch: branchName, pull_request: pr.html_url, number: pr.number, files: normalized.map((f: any) => f.path) };
 }
 
 const githubTools = [
