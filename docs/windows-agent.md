@@ -17,7 +17,7 @@ The portable Windows agent connects your laptop to ANUBIS through an outbound HT
 
 The pairing code is not the long-term device credential. The agent stores the credential locally; it is never displayed in the browser or sent back to the PWA. If you lose the laptop or want to disconnect it, select **Revoke** beside that device in ANUBIS.
 
-## Use from iPhone
+## Double-clap voice activation (laptop browser)\n\n1. Open the ANUBIS PWA in Edge or Chrome on the Windows laptop itself.\n2. Find **Voice Activation → Double-clap trigger** in the dashboard and select **Enable**.\n3. Allow microphone access when the browser asks.\n4. Keep the PWA tab open. Two sharp claps within roughly 700 ms activate one-shot voice input.\n5. Disable the trigger from the same card when you do not want clap detection.\n\nThe browser analyzes microphone levels locally; audio is not uploaded for clap detection. This is a browser feature, not a Windows-wide hotword service: it will not work when the PWA is closed, when the laptop is asleep, or from the iPhone controlling the laptop remotely. Use the browser's site-permission controls to revoke microphone access at any time.\n\n## Use from iPhone
 
 Open the ANUBIS PWA, go to **Settings → Remote Desktop**, or use the AI Assistant with commands such as:
 
