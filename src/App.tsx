@@ -152,6 +152,11 @@ export default function App(){
  const [speaking,setSpeaking]=useState(false);
  const [voiceOpen,setVoiceOpen]=useState(false);
  const [voiceTranscript,setVoiceTranscript]=useState('');
+ const [voiceRecording,setVoiceRecording]=useState(false);
+ const [voiceTranscribing,setVoiceTranscribing]=useState(false);
+ const voiceRecorder=useRef<MediaRecorder|null>(null);
+ const voiceStream=useRef<MediaStream|null>(null);
+ const voiceChunks=useRef<Blob[]>([]);
  const [busy,setBusy]=useState(false);
  const [voice,setVoice]=useState(true);
  const [speechVoices,setSpeechVoices]=useState<SpeechSynthesisVoice[]>([]);
@@ -445,30 +450,69 @@ export default function App(){
   }catch(e){setReminderNote(e instanceof Error?e.message:'Could not save reminder.');}
   finally{setReminderBusy(false);}
  };
+ const finishVoiceRecording=()=>{
+  const recorder=voiceRecorder.current;
+  if(recorder&&recorder.state!=='inactive')recorder.stop();
+  voiceStream.current?.getTracks().forEach(track=>track.stop());
+  voiceStream.current=null;
+  setVoiceRecording(false);
+ };
+ const startVoiceRecording=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
+   setVoiceTranscript('Voice recording is not supported here. Please use the text chat or try the latest iOS Safari.');
+   return;
+  }
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   voiceStream.current=stream;
+   const candidates=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
+   const mimeType=candidates.find(type=>MediaRecorder.isTypeSupported(type));
+   const recorder=mimeType?new MediaRecorder(stream,{mimeType}):new MediaRecorder(stream);
+   voiceRecorder.current=recorder;voiceChunks.current=[];
+   recorder.ondataavailable=e=>{if(e.data.size)voiceChunks.current.push(e.data);};
+   recorder.onerror=()=>{setVoiceRecording(false);setVoiceTranscript('The microphone recording failed. Please try again.');stream.getTracks().forEach(t=>t.stop());};
+   recorder.onstop=async()=>{
+    stream.getTracks().forEach(t=>t.stop());voiceStream.current=null;setVoiceRecording(false);
+    const type=recorder.mimeType||'audio/mp4';
+    const blob=new Blob(voiceChunks.current,{type});
+    if(!blob.size){setVoiceTranscript('I did not receive any audio. Please try again.');return;}
+    const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+    const file=new File([blob],'anubis-voice-command.'+ext,{type});
+    setVoiceTranscribing(true);setVoiceTranscript('Processing your voice command…');
+    try{
+     if(!supabase)throw new Error('ANUBIS cloud service is not configured.');
+     const {data:{session}}=await supabase.auth.getSession();
+     if(!session)throw new Error('Please sign in to ANUBIS first.');
+     const form=new FormData();form.append('file',file,file.name);
+     form.append('prompt','Transcribe this short voice command in English, Filipino, or Taglish. Preserve the speaker’s words and names. Return only the words spoken.');
+     const {data,error}=await supabase.functions.invoke('anubis-transcribe',{body:form});
+     if(error)throw error;if(data?.error)throw new Error(data.error);
+     const spoken=String(data?.text??'').trim();
+     if(!spoken)throw new Error('I could not detect speech. Please try again.');
+     setVoiceTranscript(spoken);await send(spoken);
+    }catch(e){setVoiceTranscript('Voice transcription failed: '+(e instanceof Error?e.message:'Please try again.'));}
+    finally{setVoiceTranscribing(false);}
+   };
+   recorder.start();setVoiceRecording(true);setVoiceTranscript('Listening · tap Stop when you have finished speaking.');
+  }catch(e){setVoiceTranscript(e instanceof Error?e.message:'Could not access the microphone. Check Safari microphone permission.');}
+ };
  const startVoice=()=>{
-  if(!window.isSecureContext){setVoiceTranscript('Voice features require HTTPS or localhost. Open the secure ANUBIS website.');setVoiceOpen(true);return;}
-
+  if(!window.isSecureContext){setVoiceTranscript('Voice features require HTTPS. Open the secure ANUBIS website.');setVoiceOpen(true);return;}
   const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
-  if(!SR){setVoiceTranscript('Voice input is not supported by this browser. You can still type in the chat.');setVoiceOpen(true);return;}
+  if(!SR){setVoiceOpen(true);void startVoiceRecording();return;}
   try{
    const r=new SR();recognition.current=r;r.lang='en-GB';r.interimResults=false;r.continuous=false;
    r.onresult=(e:any)=>{
-     const spoken=(e.results?.[0]?.[0]?.transcript??'').trim();
-     const normalized=spoken.toLowerCase().replace(/[^a-z\\s]/g,' ').replace(/\\s+/g,' ').trim();
-     const sleepCommand=/\\b(?:okay|ok|alright)?\\s*(?:hey|hoy)?\\s*anub(?:is|us)\\s*(?:please\\s*)?(?:go\\s+back\\s+to\\s+sleep|go\\s+to\\s+sleep|back\\s+to\\s+sleep|go\\s+sleep|sleep)\\b/.test(normalized)
-       || /\\b(?:go\\s+back\\s+to\\s+sleep|go\\s+to\\s+sleep)\\b/.test(normalized);
-     setListening(false);
-     if(sleepCommand){
-      continuousVoiceRef.current=false;setContinuousVoice(false);localStorage.setItem('anubis-continuous-voice','false');
-      setVoiceTranscript('Sleep command detected · continuous conversation stopped.');
-      setWakeNote(wakeEnabled?'Returning to wake-word standby · say “Hoy, ANUBIS” when needed.':wakeNote);
-      setVoiceOpen(false);try{r.stop();}catch{}return;
-     }
-     setVoiceTranscript(spoken);if(spoken)void send(spoken);
-    };
-   r.onerror=(e:any)=>{setListening(false);setVoiceTranscript(e?.error==='not-allowed'?'Microphone permission is blocked. Allow microphone access in your browser, or type in chat.':'I could not hear that. Tap the orb and try again.');};
+    const spoken=(e.results?.[0]?.[0]?.transcript??'').trim();
+    const normalized=spoken.toLowerCase().replace(/[^a-z\\s]/g,' ').replace(/\\s+/g,' ').trim();
+    const sleepCommand=/\\b(?:okay|ok|alright)?\\s*(?:hey|hoy)?\\s*anub(?:is|us)\\s*(?:please\\s*)?(?:go\\s+back\\s+to\\s+sleep|go\\s+to\\s+sleep|back\\s+to\\s+sleep|go\\s+sleep|sleep)\\b/.test(normalized)||/\\b(?:go\\s+back\\s+to\\s+sleep|go\\s+to\\s+sleep)\\b/.test(normalized);
+    setListening(false);
+    if(sleepCommand){continuousVoiceRef.current=false;setContinuousVoice(false);localStorage.setItem('anubis-continuous-voice','false');setVoiceTranscript('Sleep command detected · continuous conversation stopped.');setVoiceOpen(false);try{r.stop();}catch{}return;}
+    setVoiceTranscript(spoken);if(spoken)void send(spoken);
+   };
+   r.onerror=(e:any)=>{setListening(false);setVoiceTranscript(e?.error==='not-allowed'?'Microphone permission is blocked. Allow microphone access in iPhone Settings > Safari > Microphone.':'I could not hear that. Tap the microphone and try again.');};
    r.onend=()=>setListening(false);r.start();setListening(true);setVoiceTranscript('');
-  }catch{setListening(false);setVoiceTranscript('Microphone could not start. Check browser permission or use chat.');}
+  }catch{setListening(false);setVoiceTranscript('Microphone could not start. Check Safari microphone permission or try again.');}
  };
  const toggleClapActivation=()=>{if(clapEnabled){setClapEnabled(false);localStorage.setItem('anubis-clap-enabled','false');setClapNote('Off · double-clap detection stopped');return;}setPermissionError('');setPermissionPrompt('clap');};
  const toggleWakeActivation=()=>{if(wakeEnabled){setWakeEnabled(false);localStorage.setItem('anubis-wake-enabled','false');setWakeNote('Off · wake-word listener stopped');return;}setPermissionError('');setPermissionPrompt('wake');};
@@ -583,7 +627,7 @@ export default function App(){
  };
  const requestReport=()=>send('Prepare a current report across all my registered projects. Include project status, recent GitHub activity where connected, open issues, reminders and any access limitations.');
  return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Welcome back to <em>ANUBIS</em></h2><p>Sign in with Face ID if you have already registered a passkey. Otherwise, use your email magic link to get started.</p><button className="authpasskey" onClick={signInWithPasskey} disabled={passkeyBusy}>{passkeyBusy?'Waiting for Face ID…':<><Fingerprint size={19}/> Sign in with Passkey / Face ID</>}</button><div className="authdivider"><span>OR USE EMAIL MAGIC LINK</span></div><input type="email" value={email} onChange={e=>{setEmail(e.target.value);setMagicLinkSent(false);}} placeholder="you@example.com" autoComplete="email"/><button className="authsubmit" onClick={sendMagicLink} disabled={authBusy||!email.trim()}>{authBusy?'Sending link…':magicLinkSent?'Send another magic link':'Send magic link'}</button>{authNote&&<small className="authnote">{authNote}</small>}<small className="authfoot">First sign in with the email link, then register a passkey. Face ID stays on your iPhone; ANUBIS never receives your biometric data.</small></div></div>}{authUser&&magicLinkCallback&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><Fingerprint size={24}/></div><div className="eyebrow">EMAIL CONFIRMED</div><h2>Welcome to <em>ANUBIS</em></h2><p>Your email has been verified and this browser is signed in. You can continue using ANUBIS in Safari now. Registering a passkey is optional; the same iCloud-synced passkey can be used in Safari and the Home Screen app.</p><button className="authsubmit" onClick={()=>setMagicLinkCallback(false)}>Continue to ANUBIS</button><button className="authpasskey" onClick={registerPasskey} disabled={passkeyBusy}>{passkeyBusy?'Waiting for Face ID…':<><Fingerprint size={18}/> {magicLinkPasskeyReady?'Passkey registered':'Enable Face ID (optional)'}</>}</button>{passkeyNote&&<small className="authnote">{passkeyNote}</small>}</div></div>}
- {permissionPrompt&&<div className="permissionveil"><div className="permissiondialog"><div className="permissionmark"><ShieldCheck size={22}/></div><div className="eyebrow">ANUBIS · PERMISSION REQUEST</div><h2>{permissionPrompt==='wake'?'Enable “Hoy, ANUBIS”?':permissionPrompt==='clap'?'Enable double-clap activation?':'Enable continuous conversation?'}</h2><p>{permissionPrompt==='wake'?'ANUBIS will keep speech recognition active while this PWA is open and your device is awake, listening for the wake phrase “Hoy, ANUBIS”. Your browser may process recognition audio using its speech service.':permissionPrompt==='clap'?'ANUBIS will keep the microphone active while this PWA is open to detect two sharp claps. Clap detection is processed locally in this browser; audio is not uploaded by the clap detector.':'ANUBIS will listen again after each spoken reply. The microphone is used during those listening sessions, and you can say “Okay, ANUBIS, go back to sleep” to stop.'}</p><div className="permissionnotice"><Mic size={16}/><span>Next, your browser will ask whether ANUBIS may use this device’s microphone. You can deny access or revoke it later in browser settings.</span></div>{permissionError&&<small className="permissionerror">{permissionError}</small>}<div className="permissionactions"><button className="permissioncancel" onClick={()=>{setPermissionPrompt('');setPermissionError('');}} disabled={permissionBusy}>Not now</button><button className="authsubmit" onClick={confirmVoicePermission} disabled={permissionBusy}>{permissionBusy?'Waiting for permission…':'Continue & allow microphone'}</button></div></div></div>}{voiceOpen&&<div className="voiceveil"><div className="voice-screen"><button className="voice-close" onClick={()=>{recognition.current?.stop();window.speechSynthesis.cancel();setListening(false);setSpeaking(false);setVoiceOpen(false);}}>×</button><div className="eyebrow">ANUBIS · VOICE INTERFACE</div><AnubisHologram compact speaking={speaking} listening={listening} thinking={busy} onActivate={()=>listening?recognition.current?.stop():startVoice()}/><h2>{listening?'I’m listening':busy?'Thinking through your request':'Ready when you are'}</h2><p className="voice-state">{listening?'Speak naturally. I’m listening to your command.':busy?'ANUBIS is processing your request…':'Tap the orb to start speaking'}</p>{voiceTranscript&&<div className="voice-transcript"><small>YOU SAID</small><p>{voiceTranscript}</p></div>}{messages.filter(m=>m.role==='assistant').slice(-1).map((m,i)=><div className="voice-response" key={i}><small>ANUBIS</small><p>{m.text}</p></div>)}<button className="voice-start" onClick={()=>listening?recognition.current?.stop():startVoice()} disabled={busy}>{listening?<><MicOff size={17}/> Stop listening</>:<><Mic size={17}/> {voiceTranscript?'Speak again':'Start talking'}</>}</button><small className="voice-privacy">Microphone is used only after you tap to speak. You can always use text chat.</small></div></div>}
+ {permissionPrompt&&<div className="permissionveil"><div className="permissiondialog"><div className="permissionmark"><ShieldCheck size={22}/></div><div className="eyebrow">ANUBIS · PERMISSION REQUEST</div><h2>{permissionPrompt==='wake'?'Enable “Hoy, ANUBIS”?':permissionPrompt==='clap'?'Enable double-clap activation?':'Enable continuous conversation?'}</h2><p>{permissionPrompt==='wake'?'ANUBIS will keep speech recognition active while this PWA is open and your device is awake, listening for the wake phrase “Hoy, ANUBIS”. Your browser may process recognition audio using its speech service.':permissionPrompt==='clap'?'ANUBIS will keep the microphone active while this PWA is open to detect two sharp claps. Clap detection is processed locally in this browser; audio is not uploaded by the clap detector.':'ANUBIS will listen again after each spoken reply. The microphone is used during those listening sessions, and you can say “Okay, ANUBIS, go back to sleep” to stop.'}</p><div className="permissionnotice"><Mic size={16}/><span>Next, your browser will ask whether ANUBIS may use this device’s microphone. You can deny access or revoke it later in browser settings.</span></div>{permissionError&&<small className="permissionerror">{permissionError}</small>}<div className="permissionactions"><button className="permissioncancel" onClick={()=>{setPermissionPrompt('');setPermissionError('');}} disabled={permissionBusy}>Not now</button><button className="authsubmit" onClick={confirmVoicePermission} disabled={permissionBusy}>{permissionBusy?'Waiting for permission…':'Continue & allow microphone'}</button></div></div></div>}{voiceOpen&&<div className="voiceveil"><div className="voice-screen"><button className="voice-close" onClick={()=>{recognition.current?.stop();window.speechSynthesis.cancel();setListening(false);setSpeaking(false);setVoiceOpen(false);}}>×</button><div className="eyebrow">ANUBIS · VOICE INTERFACE</div><AnubisHologram compact speaking={speaking} listening={listening} thinking={busy} onActivate={()=>listening?recognition.current?.stop():startVoice()}/><h2>{listening?'I’m listening':busy?'Thinking through your request':'Ready when you are'}</h2><p className="voice-state">{listening?'Speak naturally. I’m listening to your command.':busy?'ANUBIS is processing your request…':'Tap the orb to start speaking'}</p>{voiceTranscript&&<div className="voice-transcript"><small>YOU SAID</small><p>{voiceTranscript}</p></div>}{messages.filter(m=>m.role==='assistant').slice(-1).map((m,i)=><div className="voice-response" key={i}><small>ANUBIS</small><p>{m.text}</p></div>)}<button className="voice-start" onClick={()=>voiceRecording?finishVoiceRecording():listening?recognition.current?.stop():startVoice()} disabled={busy||voiceTranscribing}>{voiceRecording?<><MicOff size={17}/> Stop recording</>:listening?<><MicOff size={17}/> Stop listening</>:voiceTranscribing?<><AudioLines size={17}/> Processing voice…</>:<><Mic size={17}/> {voiceTranscript?'Speak again':'Start talking'}</>}</button><small className="voice-privacy">On iPhone, tap Start talking, speak, then tap Stop recording. ANUBIS transcribes the recording securely and processes your command. Keep this screen open.</small></div></div>}
  <div className="shell"><div className={"sidebar-scrim "+(sidebarOpen?"visible":"")} onClick={()=>setSidebarOpen(false)} /><aside className={"sidebar "+(sidebarOpen?"sidebar-open":"")}><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
  <div className="navlabel">WORKSPACE</div>
  <button className={'nav '+(activePanel==='overview'?'active':'')} onClick={()=>{setActivePanel('overview');setSidebarOpen(false);}}><LayoutDashboard size={17}/> Overview</button>
