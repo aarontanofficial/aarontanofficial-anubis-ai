@@ -36,7 +36,7 @@ function normalizeCommand(input: any) {
     const site = String(input.site);
     const query = typeof input.query === "string" ? input.query.trim() : "";
     if (query && site !== "youtube") throw new Error("Search terms are only supported for YouTube.");
-    if (query.length > 200 || /[\\u0000-\\u001f\\u007f]/.test(query)) {
+    if (query.length > 200 || /[\u0000-\u001f\u007f]/.test(query)) {
       throw new Error("YouTube search query is invalid or too long.");
     }
     return query ? { type: "open_site", site, query } : { type: "open_site", site };
