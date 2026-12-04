@@ -258,3 +258,19 @@ button,a,.card,.overview-tile,.nav,.quick,.iconbtn,.micbtn{transition-duration:.
 .authresend:disabled{opacity:.5}
 .authfoot{display:block;margin-top:16px;color:#758b9a;font-size:9px;line-height:1.6;text-align:center}
 .page-settings #passkey-card{grid-column:1/-1;order:2}
+
+
+/* Explicit consent before enabling microphone-driven ANUBIS features */
+.permissionveil{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:#061b2acc;backdrop-filter:blur(12px)}
+.permissiondialog{width:min(460px,100%);padding:28px;border:1px solid #b9d4e1;border-radius:18px;background:linear-gradient(145deg,#fff,#edf5f8);box-shadow:0 26px 90px #061b2a66;color:#142b39}
+.permissionmark{width:44px;height:44px;display:grid;place-items:center;margin-bottom:16px;border:1px solid #c8e0eb;border-radius:13px;background:#e5f3f8;color:#075477}
+.permissiondialog h2{margin:10px 0 9px;font-size:23px;font-weight:600;letter-spacing:-.5px;color:#142b39}
+.permissiondialog p{margin:0;color:#60798a;font-size:12px;line-height:1.75}
+.permissionnotice{display:flex;gap:10px;align-items:flex-start;margin:18px 0;padding:13px;border:1px solid #d4e4eb;border-radius:11px;background:#f5fafc;color:#31596d;font-size:10px;line-height:1.65}
+.permissionnotice svg{flex:none;margin-top:1px;color:#075477}
+.permissionerror{display:block;margin:8px 0;color:#a13f45;font-size:11px;line-height:1.5}
+.permissionactions{display:flex;gap:10px;align-items:center;margin-top:18px}
+.permissionactions .authsubmit{flex:1;margin:0;padding:12px 10px;font-size:11px}
+.permissioncancel{padding:11px 13px;border:1px solid #d1e0e7;border-radius:9px;background:#fff;color:#496477;font:inherit;font-size:11px;cursor:pointer}
+.permissioncancel:disabled,.permissionactions button:disabled{opacity:.55;cursor:wait}
+@media(max-width:420px){.permissiondialog{padding:22px}.permissiondialog h2{font-size:20px}.permissionactions{flex-direction:column-reverse;align-items:stretch}.permissioncancel{width:100%}}
