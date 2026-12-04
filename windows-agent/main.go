@@ -11,6 +11,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,6 +41,7 @@ type remoteEnvelope struct {
 			Type string `json:"type"`
 			App string `json:"app"`
 			Site string `json:"site"`
+			Query string `json:"query"`
 		} `json:"command"`
 	} `json:"command"`
 	Error string `json:"error"`
@@ -134,7 +136,7 @@ func launchApp(app string) error {
 	_ = cmd.Process.Release()
 	return nil
 }
-func openSite(site string) error {
+func openSite(site, query string) error {
 	if runtime.GOOS != "windows" { return errors.New("website launching is supported on Windows only") }
 	sites := map[string]string{
 		"chatgpt": "https://chatgpt.com/",
@@ -144,9 +146,15 @@ func openSite(site string) error {
 		"youtube": "https://www.youtube.com/",
 		"google": "https://www.google.com/",
 	}
-	url, ok := sites[strings.ToLower(strings.TrimSpace(site))]
+	targetURL, ok := sites[strings.ToLower(strings.TrimSpace(site))]
 	if !ok { return errors.New("website is not on the approved site list") }
-	cmd := exec.Command("cmd.exe", "/c", "start", "", "msedge", url)
+	if strings.TrimSpace(query) != "" {
+		if strings.ToLower(strings.TrimSpace(site)) != "youtube" { return errors.New("search terms are only supported for YouTube") }
+		cleanQuery := strings.TrimSpace(query)
+		if len(cleanQuery) > 200 { return errors.New("YouTube search query is too long") }
+		targetURL = "https://www.youtube.com/results?search_query=" + url.QueryEscape(cleanQuery)
+	}
+	cmd := exec.Command("cmd.exe", "/c", "start", "", "msedge", targetURL)
 	if err := cmd.Start(); err != nil { return errors.New("Microsoft Edge could not open the approved website") }
 	_ = cmd.Process.Release()
 	return nil
@@ -158,7 +166,7 @@ func executeRemote(command remoteEnvelope) (bool, string) {
 	case "launch_app":
 		err = launchApp(command.Command.Command.App)
 	case "open_site":
-		err = openSite(command.Command.Command.Site)
+		err = openSite(command.Command.Command.Site, command.Command.Command.Query)
 	default:
 		err = errors.New("unsupported remote command type")
 	}
