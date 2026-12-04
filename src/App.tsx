@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
 import { supabase, isConfigured, hasMagicLinkCallback } from './lib/supabase';
+import * as THREE from 'three';
 
 type Message={role:'user'|'assistant';text:string};
 type Project={id:string;name:string;description?:string|null;repository_url?:string|null;status:string;source_type:string};
@@ -50,27 +51,80 @@ function MessageContent({text}:{text:string}){
 
 
 function AnubisHologram({onActivate,speaking=false,listening=false,thinking=false,compact=false}:{onActivate:()=>void;speaking?:boolean;listening?:boolean;thinking?:boolean;compact?:boolean}){
- const mode=speaking?'speaking':listening?'listening':thinking?'processing':'standby';
- const label=speaking?'TRANSMITTING':listening?'VOICE INPUT ACTIVE':thinking?'ANALYSING':'SYSTEM ONLINE';
- return <button className={"anubis-stage radar-stage "+(compact?"voice-stage ":"")+"radar-"+mode} onClick={onActivate} aria-label="ANUBIS holographic assistant">
-  <div className="radar-display" aria-hidden="true">
-   <div className="radar-grid"/>
-   <div className="radar-ring radar-ring-outer"/>
-   <div className="radar-ring radar-ring-mid"/>
-   <div className="radar-ring radar-ring-inner"/>
-   <div className="radar-ticks"/>
-   <div className="radar-sweep"/>
-   <div className="radar-core"><span className="radar-core-glow"/><strong>A.N.U.B.I.S</strong><small>{label}</small></div>
-   <i className="radar-blip blip-one"/><i className="radar-blip blip-two"/><i className="radar-blip blip-three"/>
-   <div className="radar-readout readout-left">NEURAL LINK<br/><b>STABLE</b></div>
-   <div className="radar-readout readout-right">CORE TEMP<br/><b>OPTIMAL</b></div>
-   <div className="radar-coordinates">SECURE CHANNEL · ENCRYPTED · {mode.toUpperCase()}</div>
-  </div>
-  <span className="stage-label">ANUBIS <i>· {label}</i></span>
-  <b>{compact?(speaking?"SPEAKING":listening?"LISTENING":thinking?"THINKING":"READY"):"ACTIVATE"}</b>
-  {!compact&&<small>Tap to speak</small>}
- </button>;
+ const mount=useRef<HTMLDivElement>(null);
+ const speakingRef=useRef(speaking);
+ const listeningRef=useRef(listening);
+ const thinkingRef=useRef(thinking);
+ useEffect(()=>{speakingRef.current=speaking;},[speaking]);
+ useEffect(()=>{listeningRef.current=listening;},[listening]);
+ useEffect(()=>{thinkingRef.current=thinking;},[thinking]);
+ useEffect(()=>{
+  const host=mount.current;if(!host)return;
+  let renderer:THREE.WebGLRenderer;
+  try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});}catch{return;}
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
+  renderer.setSize(host.clientWidth||360,host.clientHeight||300);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.setClearColor(0x000000,0);
+  host.appendChild(renderer.domElement);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(34,(host.clientWidth||360)/(host.clientHeight||300),.1,100);
+  camera.position.set(0,.15,7.8);
+  scene.add(new THREE.HemisphereLight(0x9bdfff,0x061324,2.1));
+  const key=new THREE.PointLight(0x39bfff,34,12);key.position.set(3,3,4);scene.add(key);
+  const rim=new THREE.PointLight(0x0875ff,25,10);rim.position.set(-3,1,-2);scene.add(rim);
+  const gold=new THREE.MeshStandardMaterial({color:0x173b55,metalness:.82,roughness:.24});
+  const dark=new THREE.MeshStandardMaterial({color:0x071522,metalness:.88,roughness:.2});
+  const blue=new THREE.MeshStandardMaterial({color:0x17658c,metalness:.72,roughness:.22});
+  const glow=new THREE.MeshStandardMaterial({color:0x64dfff,emissive:0x16aaff,emissiveIntensity:3.8,metalness:.2,roughness:.15});
+  const trim=new THREE.MeshStandardMaterial({color:0x5dbbe0,metalness:.8,roughness:.22,emissive:0x063b60,emissiveIntensity:.8});
+  const make=(geo:THREE.BufferGeometry,mat:THREE.Material,x:number,y:number,z:number,sx=1,sy=1,sz=1)=>{
+   const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);return m;
+  };
+  const figure=new THREE.Group();scene.add(figure);
+  const body=new THREE.Group();figure.add(body);
+  body.add(make(new THREE.SphereGeometry(1,32,24),dark,0,-1.18,0,1.08,.67,.58));
+  body.add(make(new THREE.CylinderGeometry(.48,.66,.82,32),gold,0,-.62,0,1,1,1));
+  body.add(make(new THREE.SphereGeometry(1,32,24),blue,0,-1.03,.12,.91,.4,.52));
+  for(const side of [-1,1]){
+   const shoulder=make(new THREE.SphereGeometry(1,24,18),gold,side*.83,-.93,0,.5,.42,.48);body.add(shoulder);
+   const pauldron=make(new THREE.SphereGeometry(1,24,18),blue,side*.92,-.78,.22,.34,.29,.28);body.add(pauldron);
+   const stripe=make(new THREE.BoxGeometry(.07,.48,.07),trim,side*.89,-1.02,.49,1,1,1);stripe.rotation.z=side*-.22;body.add(stripe);
+  }
+  const head=new THREE.Group();head.position.y=.13;figure.add(head);
+  head.add(make(new THREE.SphereGeometry(1,40,32),gold,0,.42,0,.67,.83,.52));
+  head.add(make(new THREE.SphereGeometry(1,32,24),dark,0,.02,.38,.49,.32,.48));
+  head.add(make(new THREE.SphereGeometry(1,24,18),blue,0,-.08,.65,.33,.2,.25));
+  head.add(make(new THREE.SphereGeometry(1,20,16),dark,0,-.1,.83,.16,.105,.08));
+  const mouth=make(new THREE.SphereGeometry(1,20,12),dark,0,-.205,.805,.235,.075,.075);head.add(mouth);
+  const jaw=new THREE.Group();jaw.position.set(0,-.13,.68);head.add(jaw);
+  jaw.add(make(new THREE.SphereGeometry(1,24,16),blue,0,-.19,.13,.29,.12,.19));
+  jaw.add(make(new THREE.BoxGeometry(.34,.035,.07),trim,0,-.105,.27,1,1,1));
+  for(const side of [-1,1]){
+   const ear=make(new THREE.ConeGeometry(.25,1.28,5),gold,side*.43,1.35,-.02,.78,1, .72);ear.rotation.z=side*-.13;head.add(ear);
+   const inner=make(new THREE.ConeGeometry(.105,.86,5),blue,side*.43,1.39,.15,.8,1,.65);inner.rotation.z=side*-.13;head.add(inner);
+   const eye=make(new THREE.SphereGeometry(.09,20,16),glow,side*.34,.49,.46,1.2,.62,.5);head.add(eye);
+   const brow=make(new THREE.BoxGeometry(.28,.075,.12),dark,side*.32,.63,.45,1,1,1);brow.rotation.z=side*-.17;head.add(brow);
+   const cheek=make(new THREE.SphereGeometry(1,20,16),blue,side*.43,.04,.27,.22,.27,.2);head.add(cheek);
+  }
+  const crest=make(new THREE.BoxGeometry(.09,.48,.1),trim,0,1.08,.39,1,1,1);head.add(crest);
+  const headWire=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),new THREE.MeshBasicMaterial({color:0x55cfff,wireframe:true,transparent:true,opacity:.13}));headWire.position.set(0,.42,0);headWire.scale.set(.684,.847,.534);head.add(headWire);
+  const halo=new THREE.Group();halo.position.y=-.2;figure.add(halo);
+  for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.32+i*.19,.009,6,100),new THREE.MeshBasicMaterial({color:i===1?0x258fc2:0x65d9ff,transparent:true,opacity:.5-i*.09}));ring.rotation.x=Math.PI/2+(i*.16);ring.rotation.y=i*.38;halo.add(ring);}
+  const particlesGeo=new THREE.BufferGeometry();const points:number[]=[];
+  for(let i=0;i<95;i++){const a=Math.random()*Math.PI*2,r=1.45+Math.random()*.9;points.push(Math.cos(a)*r,(Math.random()-.5)*3.2,Math.sin(a)*r);}
+  particlesGeo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  const particles=new THREE.Points(particlesGeo,new THREE.PointsMaterial({color:0x75dfff,size:.025,transparent:true,opacity:.8}));scene.add(particles);
+  const clock=new THREE.Clock();let frame=0;let disposed=false;
+  const resize=()=>{if(!host)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};
+  const observer=new ResizeObserver(resize);observer.observe(host);
+  const animate=()=>{if(disposed)return;frame=requestAnimationFrame(animate);const t=clock.getElapsedTime();const talking=speakingRef.current;const slowBreath=Math.sin(t*.52);head.rotation.y=Math.sin(t*.24)*(listeningRef.current?.055:.085);head.rotation.x=Math.sin(t*.36)*.018;body.position.y=slowBreath*.026;figure.rotation.y=Math.sin(t*.14)*.055;halo.rotation.y=t*(thinkingRef.current?.16:.075);halo.rotation.z=Math.sin(t*.19)*.045;particles.rotation.y=-t*.018;const syllable=talking?Math.max(0,Math.sin(t*4.2))*.052:0;jaw.position.y=-.13-(talking?.025+syllable:0);mouth.scale.y=talking?.075:.045;key.intensity=(talking?38:listeningRef.current?35:thinkingRef.current?34:29)+Math.sin(t*.65)*2;renderer.render(scene,camera);};
+  animate();
+  return()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Points){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});renderer.dispose();renderer.domElement.remove();};
+ },[]);
+ return <button className={"anubis-stage "+(compact?"voice-stage":"")} onClick={onActivate} aria-label="ANUBIS holographic assistant"><div className="anubis-canvas" ref={mount}/><span className="stage-scanline"/><span className="stage-label">ANUBIS <i>· {speaking?"SPEAKING":listening?"LISTENING":thinking?"PROCESSING":"ONLINE"}</i></span><b>{compact?(speaking?"SPEAKING":listening?"LISTENING":thinking?"THINKING":"READY"):"ACTIVATE"}</b>{!compact&&<small>Tap to speak</small>}</button>;
 }
+
 
 function MeetingAssistant(){
  const [stream,setStream]=useState<MediaStream|null>(null);
@@ -207,7 +261,7 @@ export default function App(){
  useEffect(()=>{continuousVoiceRef.current=continuousVoice;},[continuousVoice]);
  const [wakeNote,setWakeNote]=useState('Off · enable to use “Hoy, ANUBIS” wake word');
  const wakeRecognition=useRef<any>(null);
- const [clapNote,setClapNote]=useState('Off · enable to use double-clap activation on this laptop');
+ const [clapNote,setClapNote]=useState('Off · enable double-clap activation on this device');
  const [permissionPrompt,setPermissionPrompt]=useState<''|'clap'|'wake'|'continuous'>('');
  const [permissionBusy,setPermissionBusy]=useState(false);
  const [permissionError,setPermissionError]=useState('');
@@ -512,7 +566,7 @@ export default function App(){
    r.onend=()=>setListening(false);r.start();setListening(true);setVoiceTranscript('');
   }catch{setListening(false);setVoiceTranscript('Microphone could not start. Check Safari microphone permission or try again.');}
  };
- const toggleClapActivation=()=>{if(/iPhone|iPad|iPod/i.test(navigator.userAgent)){setClapNote('Not available on iPhone PWA · use tap-to-talk instead');return;}if(clapEnabled){setClapEnabled(false);localStorage.setItem('anubis-clap-enabled','false');setClapNote('Off · double-clap detection stopped');return;}setPermissionError('');setPermissionPrompt('clap');};
+ const toggleClapActivation=()=>{if(clapEnabled){setClapEnabled(false);localStorage.setItem('anubis-clap-enabled','false');setClapNote('Off · double-clap detection stopped');return;}setPermissionError('');setPermissionPrompt('clap');};
  const toggleWakeActivation=()=>{if(/iPhone|iPad|iPod/i.test(navigator.userAgent)){setWakeNote('Not available on iPhone PWA · iOS does not reliably support background wake-word listening');return;}if(wakeEnabled){setWakeEnabled(false);localStorage.setItem('anubis-wake-enabled','false');setWakeNote('Off · wake-word listener stopped');return;}setPermissionError('');setPermissionPrompt('wake');};
  const toggleContinuousConversation=()=>{if(continuousVoice){setContinuousVoice(false);localStorage.setItem('anubis-continuous-voice','false');return;}setPermissionError('');setPermissionPrompt('continuous');};
  const confirmVoicePermission=async()=>{
@@ -525,6 +579,7 @@ export default function App(){
    if(permissionPrompt==='clap'&&!(window.AudioContext||(window as any).webkitAudioContext))throw new Error('This browser does not support the audio tools required for double-clap detection.');
    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
    stream.getTracks().forEach(track=>track.stop());
+   if(permissionPrompt==='clap'){const AudioCtx=window.AudioContext||(window as any).webkitAudioContext;const context=clapAudio.current??new AudioCtx();await context.resume();clapAudio.current=context;}
    localStorage.setItem('anubis-voice-permission-v1','granted');
    const feature=permissionPrompt;setPermissionPrompt('');
    if(feature==='wake'){
@@ -581,21 +636,21 @@ export default function App(){
     clapStream.current=stream;
     const AudioCtx=window.AudioContext||(window as any).webkitAudioContext;
     if(!AudioCtx)throw new Error('Web Audio is not supported by this browser.');
-    const ctx=new AudioCtx();clapAudio.current=ctx;
+    const ctx=clapAudio.current??new AudioCtx();clapAudio.current=ctx;if(ctx.state==='suspended')await ctx.resume();
     const source=ctx.createMediaStreamSource(stream);const analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);
     const samples=new Float32Array(analyser.fftSize);
-    setClapNote('Armed · two quick claps activate voice input');
+    setClapNote('Armed · two quick claps activate ANUBIS while this screen stays open');
     const detect=()=>{
      if(stopped)return;
      analyser.getFloatTimeDomainData(samples);
      let sum=0;for(let i=0;i<samples.length;i++)sum+=samples[i]*samples[i];
      const rms=Math.sqrt(sum/samples.length);const now=performance.now();
-     if(rms>0.19&&now-clapLast.current>180){
+     if(rms>0.13&&now-clapLast.current>180){
       clapLast.current=now;
       if(now-clapCooldown.current>1800){
        if(clapLast.current-clapFirst.current<700&&clapFirst.current>0){
         clapCooldown.current=now;clapFirst.current=0;
-        setClapNote('Double clap detected · ANUBIS voice activated');
+        setClapNote('Double clap detected · opening ANUBIS voice interface');
         setVoiceOpen(true);startVoice();
        }else{clapFirst.current=now;}
       }
@@ -668,7 +723,7 @@ export default function App(){
  <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
- <div className="card" id="clap-card"><div className="cardhead"><b>VOICE ACTIVATION</b><Mic size={16}/></div><p className="hint">Desktop-only feature. Two sharp claps can open ANUBIS voice input on supported desktop browsers. On iPhone, use the tap-to-talk voice interface instead.</p><div className="projectitem"><div><b>Double-clap trigger</b><small>{clapNote}</small></div><button className="textaction" onClick={toggleClapActivation}>{clapEnabled?'Disable':'Enable'}</button></div><small className="hint">Not supported on iPhone PWA. On iPhone, open the voice interface and tap Start talking; recording is transcribed by ANUBIS.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Desktop-only experimental feature. Say “Hoy, ANUBIS” to open voice input where continuous browser speech recognition is supported. On iPhone, use tap-to-talk instead.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Not reliable on iPhone or when the device is locked. iPhone voice commands use an explicit recording action instead.</small></div><div className="card" id="browser-card"><div className="cardhead"><b>BROWSER & DEVICE COMPATIBILITY</b><Settings2 size={16}/></div><p className="hint">{browserStatus}</p><div className="projectitem"><div><b>Secure context</b><small>{window.isSecureContext?'HTTPS / secure context available':'HTTPS required for microphone access'}</small></div></div><div className="projectitem"><div><b>Speech recognition</b><small>{((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition)?'Available in this browser':'Not exposed by this browser'}</small></div></div><div className="projectitem"><div><b>Speech synthesis</b><small>{'speechSynthesis' in window?'Available':'Not available'}</small></div></div><small className="hint">On iPhone, voice input uses tap-to-record and server transcription; wake-word and double-clap are desktop-only. Keep ANUBIS open while recording and processing.</small></div><div className="card" id="continuous-card"><div className="cardhead"><b>CONTINUOUS CONVERSATION</b><AudioLines size={16}/></div><p className="hint">Experimental. After ANUBIS finishes speaking, it can reopen voice input. On iPhone, you must tap Stop recording for each turn; this is not background listening.</p><div className="projectitem"><div><b>Hands-free conversation</b><small>{continuousVoice?'Enabled · listen again after each reply':'Disabled · one command per activation'}</small></div><button className="textaction" onClick={toggleContinuousConversation}>{continuousVoice?'Disable':'Enable'}</button></div></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · REFINED BRITISH</b><Volume2 size={16}/></div><p className="hint">A composed gentleman-butler delivery: deeper, warm and deliberate. ANUBIS prefers an installed British English voice and falls back gracefully when one is unavailable.</p><div className="projectitem"><div><b>Speech voice</b><small>{getSpeechVoiceLabel()}</small></div></div><label className="voice-setting-label" htmlFor="anubis-speech-voice">Available English voices</label><select id="anubis-speech-voice" className="compactinput" value={selectedSpeechVoice} onChange={e=>{setSelectedSpeechVoice(e.target.value);localStorage.setItem('anubis-speech-voice',e.target.value);setVoiceNote('Voice preference saved on this device.');}}><option value="">Automatic · best British voice</option>{speechVoices.filter(v=>/^en/i.test(v.lang)).map(v=><option key={v.voiceURI} value={v.name}>{v.name} · {v.lang}</option>)}</select><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">Delivery settings: rate 0.90 · pitch 0.82. Voice availability varies by browser and operating system. This changes spoken replies, not microphone recognition.</small></div>
+ <div className="card" id="clap-card"><div className="cardhead"><b>VOICE ACTIVATION</b><Mic size={16}/></div><p className="hint">Experimental foreground feature. Two sharp claps can open ANUBIS voice input while this app is open and the screen is awake. iOS may suspend microphone processing in the background or when locked.</p><div className="projectitem"><div><b>Double-clap trigger</b><small>{clapNote}</small></div><button className="textaction" onClick={toggleClapActivation}>{clapEnabled?'Disable':'Enable'}</button></div><small className="hint">Keep ANUBIS in the foreground with the screen awake. If iOS suspends the app, reopen it and enable the trigger again. Tap-to-talk remains available as a fallback.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Desktop-only experimental feature. Say “Hoy, ANUBIS” to open voice input where continuous browser speech recognition is supported. On iPhone, use tap-to-talk instead.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Not reliable on iPhone or when the device is locked. iPhone voice commands use an explicit recording action instead.</small></div><div className="card" id="browser-card"><div className="cardhead"><b>BROWSER & DEVICE COMPATIBILITY</b><Settings2 size={16}/></div><p className="hint">{browserStatus}</p><div className="projectitem"><div><b>Secure context</b><small>{window.isSecureContext?'HTTPS / secure context available':'HTTPS required for microphone access'}</small></div></div><div className="projectitem"><div><b>Speech recognition</b><small>{((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition)?'Available in this browser':'Not exposed by this browser'}</small></div></div><div className="projectitem"><div><b>Speech synthesis</b><small>{'speechSynthesis' in window?'Available':'Not available'}</small></div></div><small className="hint">On iPhone, tap-to-record and foreground double-clap are supported where Safari permits microphone processing. Background wake-word listening is not reliable. Keep ANUBIS open and the screen awake.</small></div><div className="card" id="continuous-card"><div className="cardhead"><b>CONTINUOUS CONVERSATION</b><AudioLines size={16}/></div><p className="hint">Experimental. After ANUBIS finishes speaking, it can reopen voice input. On iPhone, you must tap Stop recording for each turn; this is not background listening.</p><div className="projectitem"><div><b>Hands-free conversation</b><small>{continuousVoice?'Enabled · listen again after each reply':'Disabled · one command per activation'}</small></div><button className="textaction" onClick={toggleContinuousConversation}>{continuousVoice?'Disable':'Enable'}</button></div></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · REFINED BRITISH</b><Volume2 size={16}/></div><p className="hint">A composed gentleman-butler delivery: deeper, warm and deliberate. ANUBIS prefers an installed British English voice and falls back gracefully when one is unavailable.</p><div className="projectitem"><div><b>Speech voice</b><small>{getSpeechVoiceLabel()}</small></div></div><label className="voice-setting-label" htmlFor="anubis-speech-voice">Available English voices</label><select id="anubis-speech-voice" className="compactinput" value={selectedSpeechVoice} onChange={e=>{setSelectedSpeechVoice(e.target.value);localStorage.setItem('anubis-speech-voice',e.target.value);setVoiceNote('Voice preference saved on this device.');}}><option value="">Automatic · best British voice</option>{speechVoices.filter(v=>/^en/i.test(v.lang)).map(v=><option key={v.voiceURI} value={v.name}>{v.name} · {v.lang}</option>)}</select><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">Delivery settings: rate 0.90 · pitch 0.82. Voice availability varies by browser and operating system. This changes spoken replies, not microphone recognition.</small></div>
  <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
