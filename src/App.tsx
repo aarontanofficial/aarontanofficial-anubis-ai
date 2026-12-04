@@ -17,14 +17,18 @@ function parseRemoteCommands(text:string){
   if(!commands.some(x=>x.type===type&&x[key]===value&&x.query===(extra?.query??'')))commands.push({type,[key]:value,...extra});
  };
  const youtubePatterns=[
-  /\b(?:search|look\s*up|find)\s+(?:for\s+)?(.+?)\s+(?:on|in)\s+youtube\b/i,
-  /\byoutube\b.*?\b(?:search|look\s*up|find)\s+(?:for\s+)?(.+)$/i,
-  /\b(?:search|look\s*up|find)\s+youtube\s+(?:for\s+)?(.+)$/i
+  // Explicit destination-first voice commands: "open YouTube and search for ..."
+  /\\b(?:open|launch|start|visit|go\\s+to)\\s+youtube(?:\\s+(?:and|then))?\\s+(?:search|look\\s*up|find)\\s+(?:for\\s+)?(.+)$/i,
+  // Search-first commands: "search for ... on YouTube"
+  /\\b(?:search|look\\s*up|find)\\s+(?:for\\s+)?(.+?)\\s+(?:on|in)\\s+youtube\\b/i,
+  // Destination-first shorthand: "YouTube, search for ..." or "search YouTube for ..."
+  /\\byoutube\\b.*?\\b(?:search|look\\s*up|find)\\s+(?:for\\s+)?(.+)$/i,
+  /\\b(?:search|look\\s*up|find)\\s+youtube\\s+(?:for\\s+)?(.+)$/i
  ];
  let youtubeQuery='';
  for(const pattern of youtubePatterns){
   const match=text.match(pattern);
-  if(match?.[1]){youtubeQuery=match[1].trim().replace(/[.!?]+$/,'').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g,'').trim();if(youtubeQuery)break;}
+  if(match?.[1]){youtubeQuery=match[1].trim().replace(/[.!?]+$/,'').replace(/^[\\s"'“”‘’]+|[\\s"'“”‘’]+$/g,'').trim();if(youtubeQuery)break;}
  }
  if(youtubeQuery){
   if(youtubeQuery.length>200)youtubeQuery=youtubeQuery.slice(0,200);
@@ -313,7 +317,7 @@ export default function App(){
   }catch(e){setRemoteNote(e instanceof Error?e.message:'Could not create a pairing code.');}
   finally{setRemoteBusy(false);}
  };
- const queueRemote=async(command:{type:string;app?:string;site?:string},label:string)=>{
+ const queueRemote=async(command:{type:string;app?:string;site?:string;query?:string},label:string)=>{
   if(!supabase||remoteBusy)return;
   const device=remoteDevices.find(d=>!d.revoked_at);
   if(!device){setRemoteNote('Pair your Windows PC first.');return;}
