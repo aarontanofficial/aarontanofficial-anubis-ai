@@ -365,7 +365,7 @@ Deno.serve(async (req: Request) => {
   const [{ data: projects }, { data: memories }, { data: recent }] = await Promise.all([
     db.from("projects").select("name,description,source_type,repository_url,status,updated_at").order("updated_at", { ascending: false }).limit(30),
     db.from("project_memories").select("memory_type,content,source_ref,created_at").order("created_at", { ascending: false }).limit(20),
-    db.from("conversation_messages").select("role,content").order("created_at", { ascending: false }).limit(12),
+    db.from("conversation_messages").select("role,content").order("created_at", { ascending: false }).limit(24),
   ]);
   const token = Deno.env.get("GITHUB_TOKEN");
   const githubMention = /github|repository|repo|commit|pull request|issue|project|report|status/i.test(message);
@@ -389,7 +389,7 @@ Deno.serve(async (req: Request) => {
     } catch { githubStatus = "request_failed"; }
   }
   const history: ChatMessage[] = (Array.isArray(body.history) ? body.history : [])
-    .slice(-8).map((m) => ({ role: m.role === "assistant" ? "assistant" as const : "user" as const, content: String(m.text ?? "").slice(0, 4000) })).filter((m) => m.content);
+    .slice(-16).map((m) => ({ role: m.role === "assistant" ? "assistant" as const : "user" as const, content: String(m.text ?? "").slice(0, 4000) })).filter((m) => m.content);
   const persisted = (recent ?? []).reverse().map((m: any) => ({
     role: m.role === "assistant" ? "assistant" : "user",
     content: String(m.content).slice(0, 4000),
