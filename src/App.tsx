@@ -675,7 +675,7 @@ export default function App(){
    let activated=false;
    const isIgnored=(target:EventTarget|null)=>{
     const element=target as HTMLElement|null;
-    return !!element?.closest('input,textarea,select,a,button,[data-no-wake-gesture]');
+    return !!element?.closest('input,textarea,select,a,[data-no-wake-gesture]');
    };
    const acceptFlick=(x:number,y:number,elapsed:number)=>{
     if(Math.abs(x)<55||Math.abs(y)>60||elapsed>650)return;
