@@ -274,3 +274,17 @@ button,a,.card,.overview-tile,.nav,.quick,.iconbtn,.micbtn{transition-duration:.
 .permissioncancel{padding:11px 13px;border:1px solid #d1e0e7;border-radius:9px;background:#fff;color:#496477;font:inherit;font-size:11px;cursor:pointer}
 .permissioncancel:disabled,.permissionactions button:disabled{opacity:.55;cursor:wait}
 @media(max-width:420px){.permissiondialog{padding:22px}.permissiondialog h2{font-size:20px}.permissionactions{flex-direction:column-reverse;align-items:stretch}.permissioncancel{width:100%}}
+
+
+/* Google Meet Meeting Assistant */
+.meeting-workspace{display:grid;gap:18px;margin-top:22px}
+.meeting-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:25px;border:1px solid #b9d4e1;border-radius:16px;background:radial-gradient(ellipse at 80% 10%,#d9f2fc 0,transparent 45%),linear-gradient(120deg,#fff,#edf6fa)}
+.meeting-banner h2{margin:8px 0;font-size:clamp(23px,3vw,34px);color:#123449}.meeting-banner h2 em{color:#08729c;font-style:normal}.meeting-banner p{max-width:650px;color:#60798a;font-size:12px;line-height:1.7}
+.meeting-state{padding:8px 11px;border:1px solid #d6e3e9;border-radius:20px;background:#f4f8fa;color:#597487;font-size:9px;font-weight:800;letter-spacing:1px;white-space:nowrap}.meeting-state.live{border-color:#f1b5b5;background:#fff0f0;color:#b52d36}
+.meeting-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meeting-capture{min-width:0}.meeting-clock{margin:24px 0;text-align:center;font-size:56px;font-variant-numeric:tabular-nums;font-weight:300;letter-spacing:3px;color:#075477}
+.meeting-controls{display:flex;justify-content:center}.meeting-controls .wideaction{width:100%;justify-content:center;min-height:46px}.meeting-stop{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:13px;border:1px solid #efc2c2;border-radius:10px;background:#fff0f0;color:#a52f39;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.meeting-warning{display:flex;gap:10px;align-items:flex-start;margin-top:18px;padding:13px;border:1px solid #d6e7ee;border-radius:10px;background:#f4fafc;color:#486b7d;font-size:10px;line-height:1.65}.meeting-warning svg{flex:none;color:#08729c}
+.meeting-transcript{display:block;width:100%;min-height:245px;margin:14px 0;padding:13px;border:1px solid #d5e2e9;border-radius:10px;background:#f8fbfc;color:#142b39;font:inherit;font-size:12px;line-height:1.65;resize:vertical}
+.meeting-summary pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#29485b;font:inherit;font-size:12px;line-height:1.75}.meeting-summary .wideaction{margin-top:10px}
+.meeting-limit{padding:13px 15px;border-left:3px solid #8bb8cb;background:#edf5f8;color:#567184;font-size:10px;line-height:1.65}
+@media(max-width:760px){.meeting-grid{grid-template-columns:1fr}.meeting-banner{flex-direction:column}.meeting-clock{font-size:46px}}
