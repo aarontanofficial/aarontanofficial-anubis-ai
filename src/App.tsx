@@ -9,6 +9,7 @@ type Reminder={id:string;title:string;due_at?:string|null;status:string;recurren
 type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
 type RemoteDevice={id:string;device_name:string;created_at:string;last_seen_at?:string|null;revoked_at?:string|null};
 type RemoteCommand={id:string;device_id:string;command:{type:string;app?:string;site?:string;query?:string};status:string;result?:{message?:string}|null;created_at:string};
+type AhbaTallyReport={report_date:string;last_activity_at:string|null;last_activity_by:string|null;imported_rows:number;manual_corrections:number;leonardo_updated:boolean;checked_at:string};
 function parseRemoteCommands(text:string){
  const q=text.toLowerCase();
  if(!/\b(open|launch|start|visit|go to|check|search|look\s*up|find)\b/.test(q))return [] as Array<Record<string,string>>;
@@ -265,6 +266,9 @@ export default function App(){
  const [agentBusy,setAgentBusy]=useState(false);
  const [remoteDevices,setRemoteDevices]=useState<RemoteDevice[]>([]);
  const [remoteCommands,setRemoteCommands]=useState<RemoteCommand[]>([]);
+ const [ahbaReports,setAhbaReports]=useState<AhbaTallyReport[]>([]);
+ const [ahbaLoading,setAhbaLoading]=useState(false);
+ const [ahbaNote,setAhbaNote]=useState('Report connection not checked yet.');
  const [remoteCode,setRemoteCode]=useState('');
  const [remoteNote,setRemoteNote]=useState('No remote PC paired yet');
  const [remoteBusy,setRemoteBusy]=useState(false);
@@ -295,7 +299,23 @@ export default function App(){
  const stickToLatest=useRef(true);
  const recognition=useRef<any>(null);
 
- const loadRemote=async()=>{
+ const loadRemote=async()=>{ const loadAhbaReport=async()=>{
+  if(!supabase)return [] as AhbaTallyReport[];
+  setAhbaLoading(true);setAhbaNote('');
+  try{
+   const {data,error}=await supabase.functions.invoke('ahba-tally-report',{body:{}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   const rows=(Array.isArray(data?.reports)?data.reports:[]) as AhbaTallyReport[];
+   setAhbaReports(rows);
+   setAhbaNote(rows.length?'Connected · daily 6:00 PM Manila report':'Connected · first report will appear after the 6:00 PM check.');
+   return rows;
+  }catch(e){
+   const message=e instanceof Error?e.message:'Could not load the AHBA report.';
+   setAhbaNote(message);
+   return [] as AhbaTallyReport[];
+  }finally{setAhbaLoading(false);}
+ };
+
   if(!supabase)return;
   const {data:{session}}=await supabase.auth.getSession();if(!session)return;
   const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'list'}});
@@ -357,6 +377,7 @@ export default function App(){
   if(a.data)setActions(a.data as ActionRequest[]);
   if(m.data?.length)setMessages(m.data.reverse().map((x:any)=>({role:x.role,text:x.content})) as Message[]);
   await loadRemote();
+ };  void loadAhbaReport();
  };
  useEffect(()=>{
   const el=messagesContainer.current;if(!el)return;
@@ -452,7 +473,15 @@ export default function App(){
   const q=text.trim();if(!q||busy)return;
   setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
   try{
-   const remoteIntents=parseRemoteCommands(q);
+   const remoteIntents=parseRemoteCommands(q);   if(/\b(?:check|show|report|status|summari[sz]e)\b.*\b(?:ahba|installation tally|tally)\b/i.test(q)){
+    const reports=await loadAhbaReport();
+    const latest=reports[0];
+    const reply=!latest
+     ?('I could not retrieve an AHBA tally report yet. '+(ahbaNote||'The first scheduled report is generated at 6:00 PM Manila time.'))
+     :('AHBA Installation Tally report for '+latest.report_date+': '+(latest.leonardo_updated?'Leonardo updated the tally today.':'No qualifying update by Leonardo was detected today.')+' Imported work-order rows: '+latest.imported_rows+'. Manual corrections: '+latest.manual_corrections+'. '+(latest.last_activity_at?'Latest activity: '+new Date(latest.last_activity_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' by '+(latest.last_activity_by||'unknown account')+'.':'No tally activity was recorded today.')+' Checked at '+new Date(latest.checked_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+'.');
+    setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
+   }
+
    if(remoteIntents.length){
     const device=remoteDevices.find(d=>!d.revoked_at);
     if(!device)throw new Error('No Windows PC is paired yet. Open Settings > Remote Desktop and pair your laptop first.');
@@ -731,6 +760,8 @@ export default function App(){
  <button className="overview-tile" onClick={()=>setActivePanel('actions')}><span className="tile-icon"><ShieldCheck size={19}/></span><b>Action center</b><small>Review requests and approval status.</small><span className="tile-link">Review actions <ArrowUp size={13}/></span></button>
  </section><section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Ask anything · Chat, voice and remote PC commands</small></div><button className="voice-mode-btn" onClick={()=>{setVoiceOpen(true);startVoice();}}><Mic size={14}/> Talk to ANUBIS</button></div><div className="messages" ref={messagesContainer} onScroll={e=>{const el=e.currentTarget;stickToLatest.current=el.scrollHeight-el.scrollTop-el.clientHeight<100;}}>{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><MessageContent text={m.text}/></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}</div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Workspace data is account-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
  <div className="rightcol">
+ <div className="card" id="ahba-watch-card"><div className="cardhead"><b>AHBA INSTALLATION TALLY</b><button className="textaction" onClick={()=>void loadAhbaReport()} disabled={ahbaLoading}>{ahbaLoading?'Checking…':'Refresh report'}</button></div><p className="hint">Read-only daily activity report from Shared Workspace. Leonardo receives an in-app reminder only if no tally update is recorded under his account by 6:00 PM Manila time.</p>{ahbaNote&&<small className="formnote">{ahbaNote}</small>}{ahbaReports.length>0?ahbaReports.slice(0,7).map(r=><div className="projectitem" key={r.report_date}><div><b>{r.report_date} · {r.leonardo_updated?'Leonardo updated':'No Leonardo update detected'}</b><small>{r.imported_rows} imported work-order rows · {r.manual_corrections} manual corrections{r.last_activity_at?' · Last activity '+new Date(r.last_activity_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' by '+(r.last_activity_by||'unknown'):''}</small></div><span className="pending">{r.leonardo_updated?'UPDATED':'NO UPDATE'}</span></div>):<p className="hint">No daily report yet. The first scheduled report will be created at 6:00 PM Manila time.</p>}</div>
+
  <div className="card" id="projects-card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Discover repositories automatically or add one manually. Discovery uses your server-side GitHub token.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button><button className="wideaction discoveraction" onClick={discoverRepositories} disabled={discovering}><RefreshCw size={14}/>{discovering?'Discovering repositories…':'Discover all GitHub repositories'}</button>{discoveryNote&&<small className="formnote">{discoveryNote}</small>}{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div>{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}</div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered</small>}</div>
  <div className="card" id="passkey-card"><div className="cardhead"><b>PASSKEY & FACE ID</b><Fingerprint size={16}/></div><p className="hint">Register a device passkey for passwordless sign-in. On iPhone, iOS may verify with Face ID, Touch ID or the device passcode. Your biometric data stays with Apple and is never sent to ANUBIS.</p><div className="projectitem"><div><b>{authUser?.email||'Signed-in account'}</b><small>{authUser?'Passkey registration available for this verified account.':'Sign in first to register a passkey.'}</small></div></div><button className="wideaction" onClick={registerPasskey} disabled={!authUser||passkeyBusy}><Fingerprint size={14}/>{passkeyBusy?'Waiting for device verification…':'Register this device passkey'}</button>{passkeyNote&&<small className="formnote">{passkeyNote}</small>}<small className="hint">Passkey sign-in is experimental in Supabase and requires the relying-party domain and origin to be enabled in Authentication settings.</small></div><div className="card" id="remote-card"><div className="cardhead"><b>REMOTE DESKTOP CONTROL</b><Radio size={16}/></div>
  <p className="hint">Pair your Windows laptop once. Say “Open my SKY Facebook posting chat” to open the saved ChatGPT conversation, or ask to open the Content Tracker. Current remote control opens pages only; it does not type into ChatGPT or inspect private tracker content. No router port forwarding is required.</p>
