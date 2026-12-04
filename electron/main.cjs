@@ -13,7 +13,11 @@ let pendingAuthTarget = null;
 let quitting = false;
 app.setName('ANUBIS Desktop');
 if (process.platform === 'win32') app.setAppUserModelId('com.anubis.ai.desktop');
-if (process.defaultApp && process.argv.length >= 2) {
+if (process.platform === 'win32' && process.env.PORTABLE_EXECUTABLE_FILE) {
+  // electron-builder's portable launcher runs the app from a temporary extracted folder.
+  // Register the stable user-facing portable EXE so email magic links can relaunch it.
+  app.setAsDefaultProtocolClient(PROTOCOL, process.env.PORTABLE_EXECUTABLE_FILE, []);
+} else if (process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
 } else {
   app.setAsDefaultProtocolClient(PROTOCOL);
