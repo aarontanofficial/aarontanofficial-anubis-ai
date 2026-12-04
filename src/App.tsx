@@ -8,25 +8,42 @@ type Project={id:string;name:string;description?:string|null;repository_url?:str
 type Reminder={id:string;title:string;due_at?:string|null;status:string;recurrence:string};
 type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
 type RemoteDevice={id:string;device_name:string;created_at:string;last_seen_at?:string|null;revoked_at?:string|null};
-type RemoteCommand={id:string;device_id:string;command:{type:string;app?:string;site?:string};status:string;result?:{message?:string}|null;created_at:string};
+type RemoteCommand={id:string;device_id:string;command:{type:string;app?:string;site?:string;query?:string};status:string;result?:{message?:string}|null;created_at:string};
 function parseRemoteCommands(text:string){
  const q=text.toLowerCase();
- if(!/\b(open|launch|start|visit|go to|check)\b/.test(q))return [] as Array<Record<string,string>>;
+ if(!/\\b(open|launch|start|visit|go to|check|search|look\\s*up|find)\\b/.test(q))return [] as Array<Record<string,string>>;
  const commands:Array<Record<string,string>>=[];
- const add=(type:string,key:string,value:string)=>{if(!commands.some(x=>x.type===type&&x[key]===value))commands.push({type,[key]:value});};
- if(/\b(edge|microsoft edge)\b/.test(q))add('launch_app','app','edge');
- if(/\b(chrome|google chrome)\b/.test(q))add('launch_app','app','chrome');
- if(/\b(spotify)\b/.test(q))add('launch_app','app','spotify');
- if(/\b(notepad)\b/.test(q))add('launch_app','app','notepad');
- if(/\b(calculator|calc)\b/.test(q))add('launch_app','app','calculator');
- if(/\b(file explorer|explorer)\b/.test(q))add('launch_app','app','explorer');
- if(/\b(vs code|visual studio code)\b/.test(q))add('launch_app','app','vscode');
- if(/(content tracking\s*:\s*posting|facebook post workspace|skytrufiber posting chat|sky.*posting.*chat|facebook.*post.*chat|posting.*chat|this chatgpt conversation)/i.test(q))add('open_site','site','sky_posting_chat');
- else if(/\b(chatgpt|chat gpt)\b/.test(q))add('open_site','site','chatgpt');
- if(/\b(facebook|fb)\b/.test(q))add('open_site','site','facebook');
- if(/\b(content tracker|content operations tracker)\b/.test(q))add('open_site','site','content_tracker');
- if(/\b(youtube)\b/.test(q))add('open_site','site','youtube');
- if(/\b(google)\b/.test(q))add('open_site','site','google');
+ const add=(type:string,key:string,value:string,extra?:Record<string,string>)=>{
+  if(!commands.some(x=>x.type===type&&x[key]===value&&x.query===(extra?.query??'')))commands.push({type,[key]:value,...extra});
+ };
+ const youtubePatterns=[
+  /\\b(?:search|look\\s*up|find)\\s+(?:for\\s+)?(.+?)\\s+(?:on|in)\\s+youtube\\b/i,
+  /\\byoutube\\b.*?\\b(?:search|look\\s*up|find)\\s+(?:for\\s+)?(.+)$/i,
+  /\\b(?:search|look\\s*up|find)\\s+youtube\\s+(?:for\\s+)?(.+)$/i
+ ];
+ let youtubeQuery='';
+ for(const pattern of youtubePatterns){
+  const match=text.match(pattern);
+  if(match?.[1]){youtubeQuery=match[1].trim().replace(/^[\\s"'“”‘’]+|[\\s"'“”‘’]+$/g,'').replace(/[.!?]+$/,'').trim();if(youtubeQuery)break;}
+ }
+ if(youtubeQuery){
+  if(youtubeQuery.length>200)youtubeQuery=youtubeQuery.slice(0,200);
+  add('open_site','site','youtube',{query:youtubeQuery});
+  return commands;
+ }
+ if(/\\b(edge|microsoft edge)\\b/.test(q))add('launch_app','app','edge');
+ if(/\\b(chrome|google chrome)\\b/.test(q))add('launch_app','app','chrome');
+ if(/\\b(spotify)\\b/.test(q))add('launch_app','app','spotify');
+ if(/\\b(notepad)\\b/.test(q))add('launch_app','app','notepad');
+ if(/\\b(calculator|calc)\\b/.test(q))add('launch_app','app','calculator');
+ if(/\\b(file explorer|explorer)\\b/.test(q))add('launch_app','app','explorer');
+ if(/\\b(vs code|visual studio code)\\b/.test(q))add('launch_app','app','vscode');
+ if(/(content tracking\\s*:\\s*posting|facebook post workspace|skytrufiber posting chat|sky.*posting.*chat|facebook.*post.*chat|posting.*chat|this chatgpt conversation)/i.test(q))add('open_site','site','sky_posting_chat');
+ else if(/\\b(chatgpt|chat gpt)\\b/.test(q))add('open_site','site','chatgpt');
+ if(/\\b(facebook|fb)\\b/.test(q))add('open_site','site','facebook');
+ if(/\\b(content tracker|content operations tracker)\\b/.test(q))add('open_site','site','content_tracker');
+ if(/\\byoutube\\b/.test(q))add('open_site','site','youtube');
+ if(/\\b(google)\\b/.test(q))add('open_site','site','google');
  return commands;
 }
 const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I can research, report, and prepare changes while keeping sensitive operations behind your approval."}];
@@ -441,7 +458,8 @@ export default function App(){
      if(error)throw error;if(data?.error)throw new Error(data.error);
      labels.push(command.app??command.site??command.type);
     }
-    const reply='Remote request queued for '+device.device_name+': '+labels.join(', ')+'. Your laptop must be awake, online, and running ANUBIS-Agent.exe. I will show the result when the agent checks in.';
+    const youtubeSearch=remoteIntents.find((c:any)=>c.site==='youtube'&&c.query)?.query;
+    const reply=youtubeSearch?'Certainly, Sir. I have sent your YouTube search for “'+youtubeSearch+'” to '+device.device_name+'. Edge will open the matching YouTube results when the PC checks in.':('Remote request queued for '+device.device_name+': '+labels.join(', ')+'. Your laptop must be awake, online, and running ANUBIS-Agent.exe.');
     setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);await loadRemote();return;
    }
    const localMatch=q.match(/^(?:anubis[, ]*)?(?:please\s+)?open\s+(spotify|chrome|edge|youtube|notepad|calculator|file explorer|explorer|vscode|visual studio code)$/i);
@@ -724,7 +742,7 @@ export default function App(){
   <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'facebook'},'Facebook in Edge')} disabled={remoteBusy}>Open Facebook <ExternalLink size={14}/></button>
   <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'content_tracker'},'Content Tracker in Edge')} disabled={remoteBusy}>Open Content Tracker <ExternalLink size={14}/></button>
  </div>
- <div className="remotehistory">{remoteCommands.slice(0,5).map(cmd=><div className="projectitem" key={cmd.id}><div><b>{cmd.command.app??cmd.command.site??cmd.command.type}</b><small>{new Date(cmd.created_at).toLocaleString()}{cmd.result?.message?' · '+cmd.result.message:''}</small></div><span className="pending">{cmd.status.toUpperCase()}</span></div>)}</div>
+ <div className="remotehistory">{remoteCommands.slice(0,5).map(cmd=><div className="projectitem" key={cmd.id}><div><b>{cmd.command.query?'YouTube · '+cmd.command.query:(cmd.command.app??cmd.command.site??cmd.command.type)}</b><small>{new Date(cmd.created_at).toLocaleString()}{cmd.result?.message?' · '+cmd.result.message:''}</small></div><span className="pending">{cmd.status.toUpperCase()}</span></div>)}</div>
  <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
