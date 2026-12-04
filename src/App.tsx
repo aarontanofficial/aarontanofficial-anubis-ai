@@ -453,9 +453,6 @@ export default function App(){
  const finishVoiceRecording=()=>{
   const recorder=voiceRecorder.current;
   if(recorder&&recorder.state!=='inactive')recorder.stop();
-  voiceStream.current?.getTracks().forEach(track=>track.stop());
-  voiceStream.current=null;
-  setVoiceRecording(false);
  };
  const startVoiceRecording=async()=>{
   if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
