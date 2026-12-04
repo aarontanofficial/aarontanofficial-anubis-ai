@@ -33,7 +33,13 @@ function normalizeCommand(input: any) {
     return { type: "launch_app", app: String(input.app) };
   }
   if (input.type === "open_site" && allowedSites.has(String(input.site ?? ""))) {
-    return { type: "open_site", site: String(input.site) };
+    const site = String(input.site);
+    const query = typeof input.query === "string" ? input.query.trim() : "";
+    if (query && site !== "youtube") throw new Error("Search terms are only supported for YouTube.");
+    if (query.length > 200 || /[\\u0000-\\u001f\\u007f]/.test(query)) {
+      throw new Error("YouTube search query is invalid or too long.");
+    }
+    return query ? { type: "open_site", site, query } : { type: "open_site", site };
   }
   throw new Error("This remote action is not on the approved allowlist.");
 }
