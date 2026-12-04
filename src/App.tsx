@@ -24,7 +24,7 @@ function parseRemoteCommands(text:string){
  let youtubeQuery='';
  for(const pattern of youtubePatterns){
   const match=text.match(pattern);
-  if(match?.[1]){youtubeQuery=match[1].trim().replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g,'').replace(/[.!?]+$/,'').trim();if(youtubeQuery)break;}
+  if(match?.[1]){youtubeQuery=match[1].trim().replace(/[.!?]+$/,'').replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g,'').trim();if(youtubeQuery)break;}
  }
  if(youtubeQuery){
   if(youtubeQuery.length>200)youtubeQuery=youtubeQuery.slice(0,200);
