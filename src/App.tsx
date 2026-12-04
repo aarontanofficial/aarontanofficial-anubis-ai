@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
-import { supabase, isConfigured } from './lib/supabase';
+import { supabase, isConfigured, hasMagicLinkCallback } from './lib/supabase';
 import * as THREE from 'three';
 
 type Message={role:'user'|'assistant';text:string};
@@ -123,7 +123,7 @@ export default function App(){
  const [status,setStatus]=useState(isConfigured?'Checking workspace…':'Setup required');
  const [email,setEmail]=useState('');
  const [magicLinkSent,setMagicLinkSent]=useState(false);
- const [magicLinkCallback,setMagicLinkCallback]=useState(()=>/access_token=/.test(window.location.hash));
+ const [magicLinkCallback,setMagicLinkCallback]=useState(()=>hasMagicLinkCallback);
  const [magicLinkPasskeyReady,setMagicLinkPasskeyReady]=useState(false);
  const [authUser,setAuthUser]=useState<any>(null);
  const [authBusy,setAuthBusy]=useState(false);
