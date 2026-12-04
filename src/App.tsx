@@ -116,6 +116,9 @@ function MeetingAssistant(){
  const [summary,setSummary]=useState('');
  const [note,setNote]=useState('Ready · select your Google Meet tab to begin');
  const [busy,setBusy]=useState(false);
+ const [audioFile,setAudioFile]=useState<File|null>(null);
+ const [transcribing,setTranscribing]=useState(false);
+ const [transcriptionNote,setTranscriptionNote]=useState('After capture, transcribe the saved audio or upload a Meet recording.');
  const recorder=useRef<MediaRecorder|null>(null);
  const activeStream=useRef<MediaStream|null>(null);
  const chunks=useRef<Blob[]>([]);
@@ -130,13 +133,32 @@ function MeetingAssistant(){
    activeStream.current=display;const audioStream=new MediaStream(audio);
    const mr=new MediaRecorder(audioStream,{mimeType:MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm'});
    chunks.current=[];mr.ondataavailable=e=>{if(e.data.size)chunks.current.push(e.data);};
-   mr.onstop=()=>{const blob=new Blob(chunks.current,{type:mr.mimeType||'audio/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ANUBIS-Meeting-Audio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);setNote('Audio saved to your Downloads folder. Paste a transcript below for ANUBIS to create minutes.');};
+   mr.onstop=()=>{const blob=new Blob(chunks.current,{type:mr.mimeType||'audio/webm'});const file=new File([blob],'ANUBIS-Meeting-Audio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm',{type:blob.type||'audio/webm'});setAudioFile(file);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);setNote('Audio saved to Downloads and ready for transcription.');setTranscriptionNote('Capture complete · select Transcribe meeting audio to generate the transcript.');};
    mr.start(1000);recorder.current=mr;setStream(display);setRecording(true);setSeconds(0);setNote('Capturing shared tab audio · keep this tab open');
    timer.current=window.setInterval(()=>setSeconds(v=>v+1),1000);
    display.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(mr.state!=='inactive')mr.stop();setRecording(false);if(timer.current)window.clearInterval(timer.current);}));
   }catch(e){setNote(e instanceof Error?e.message:'Could not start tab audio capture.');}
  };
  const stop=()=>{if(recorder.current&&recorder.current.state!=='inactive')recorder.current.stop();activeStream.current?.getTracks().forEach(t=>t.stop());activeStream.current=null;setStream(null);setRecording(false);if(timer.current)window.clearInterval(timer.current);};
+ const transcribeAudio=async()=>{
+  if(!audioFile||transcribing)return;
+  if(audioFile.size>20*1024*1024){setTranscriptionNote('This file is larger than 20 MB. Please use a shorter recording or compress it first.');return;}
+  setTranscribing(true);setTranscriptionNote('Uploading audio securely to ANUBIS · transcription in progress…');
+  try{
+   if(!supabase)throw new Error('ANUBIS cloud service is not configured.');
+   const {data:{session}}=await supabase.auth.getSession();if(!session)throw new Error('Sign in to ANUBIS first.');
+   const form=new FormData();
+   form.append('file',audioFile,audioFile.name);
+   form.append('prompt','This is a meeting recording. Speakers may use English, Filipino, or Taglish. Preserve names, technical terms, and the original language. Do not translate.');
+   const {data,error}=await supabase.functions.invoke('anubis-transcribe',{body:form});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   const text=String(data?.text??'').trim();
+   if(!text)throw new Error('No speech was detected in this audio.');
+   setTranscript(text);
+   setTranscriptionNote('Transcription complete · '+(data?.duration?Math.round(data.duration/60)+' min processed':'audio processed')+' · review the transcript before generating minutes.');
+  }catch(e){setTranscriptionNote('Transcription failed: '+(e instanceof Error?e.message:'Unknown error'));}
+  finally{setTranscribing(false);}
+ };
  const makeMinutes=async()=>{
   if(!transcript.trim()||busy)return;setBusy(true);setSummary('');
   try{
@@ -151,11 +173,11 @@ function MeetingAssistant(){
  return <section className="meeting-workspace">
   <div className="meeting-banner"><div><div className="eyebrow">GOOGLE MEET · DESKTOP EDGE / CHROME</div><h2>ANUBIS <em>Meeting Assistant</em></h2><p>Capture the audio from the Meet tab you explicitly share, then generate structured minutes from a transcript.</p></div><span className={'meeting-state '+(recording?'live':'')}>{recording?'CAPTURING':'STANDBY'}</span></div>
   <div className="meeting-grid">
-   <div className="card meeting-capture"><div className="cardhead"><b>MEETING AUDIO CAPTURE</b><AudioLines size={17}/></div><p className="hint">Start this while your Google Meet is open in another tab. In the browser picker, choose the Meet tab and turn on <b>Share tab audio</b>.</p><div className="meeting-clock">{time(seconds)}</div><div className="meeting-controls">{!recording?<button className="wideaction" onClick={()=>void start()}><Radio size={15}/> Share Meet tab & start capture</button>:<button className="meeting-stop" onClick={stop}><MicOff size={15}/> Stop & save audio</button>}</div><small className="formnote">{note}</small><div className="meeting-warning"><ShieldCheck size={16}/> Get participant consent and follow your organization's recording policy. Audio is recorded locally in this browser and downloaded when you stop; it is not sent to ANUBIS automatically.</div></div>
+   <div className="card meeting-capture"><div className="cardhead"><b>MEETING AUDIO CAPTURE</b><AudioLines size={17}/></div><p className="hint">Start this while your Google Meet is open in another tab. In the browser picker, choose the Meet tab and turn on <b>Share tab audio</b>.</p><div className="meeting-clock">{time(seconds)}</div><div className="meeting-controls">{!recording?<button className="wideaction" onClick={()=>void start()}><Radio size={15}/> Share Meet tab & start capture</button>:<button className="meeting-stop" onClick={stop}><MicOff size={15}/> Stop & save audio</button>}</div><small className="formnote">{note}</small><div className="meeting-warning"><ShieldCheck size={16}/> Get participant consent and follow your organization's recording policy. Audio is recorded locally in this browser and downloaded when you stop; it is not sent to ANUBIS automatically.</div><div className="meeting-transcribe"><label className="formnote" htmlFor="meeting-audio-file">Transcribe a saved meeting recording</label><input id="meeting-audio-file" type="file" accept="audio/*,video/webm,video/mp4,.webm,.m4a,.mp3,.wav,.ogg" onChange={e=>{const file=e.target.files?.[0]??null;setAudioFile(file);if(file)setTranscriptionNote(file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB selected');}}/><button className="wideaction" disabled={!audioFile||transcribing||recording} onClick={()=>void transcribeAudio()}><AudioLines size={15}/>{transcribing?'Transcribing audio…':'Transcribe meeting audio'}</button><small className="formnote">{transcriptionNote}</small><small className="formnote">Audio is sent to Groq through the authenticated ANUBIS server for transcription. Maximum file size: 20 MB.</small></div></div>
    <div className="card"><div className="cardhead"><b>TRANSCRIPT & NOTES</b><FileText size={17}/></div><p className="hint">Paste Google Meet captions or an existing transcript here. ANUBIS will turn it into meeting minutes, decisions and action items.</p><textarea className="meeting-transcript" value={transcript} onChange={e=>setTranscript(e.target.value)} placeholder="Paste meeting transcript or captions here…"/><button className="wideaction" disabled={busy||!transcript.trim()} onClick={()=>void makeMinutes()}><Sparkles size={15}/>{busy?'Preparing minutes…':'Generate meeting minutes'}</button></div>
   </div>
   {summary&&<div className="card meeting-summary"><div className="cardhead"><b>ANUBIS MEETING MINUTES</b><FileText size={17}/></div><pre>{summary}</pre><button className="wideaction" onClick={()=>{const blob=new Blob([summary],{type:'text/markdown'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ANUBIS-Meeting-Minutes.md';a.click();URL.revokeObjectURL(url);}}>Download minutes</button></div>}
-  <div className="meeting-limit">Important: this first release captures tab audio and generates minutes from supplied text. It does not yet perform live speech-to-text or identify speakers automatically.</div>
+  <div className="meeting-limit">Transcription uses Groq Whisper Large V3 Turbo after the recording is stopped or uploaded; it is not a live streaming transcript. English, Filipino and Taglish may be transcribed, but accuracy varies. Speaker identities are not automatically verified.</div>
  </section>;
 }
 
