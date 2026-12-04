@@ -396,11 +396,12 @@ export default function App(){
   if(!supabase||!email.trim()||authBusy)return;
   setAuthBusy(true);setAuthNote('');
   try{
-   const redirectTo=new URL(import.meta.env.BASE_URL,window.location.origin).toString();
+   const desktopApp=(window as Window & {anubisDesktop?:{isDesktop?:boolean}}).anubisDesktop?.isDesktop===true;
+   const redirectTo=desktopApp?'anubis://auth/callback':new URL(import.meta.env.BASE_URL,window.location.origin).toString();
    const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:true,emailRedirectTo:redirectTo}});
    if(error)throw error;
    setMagicLinkSent(true);
-   setAuthNote('Magic link sent. Open it in Safari or the ANUBIS Home Screen app. After confirmation, choose Continue to ANUBIS; Face ID registration is optional.');
+   setAuthNote(desktopApp?'Magic link sent. Open it on this PC; the ANUBIS Desktop app will reopen automatically after confirmation.':'Magic link sent. Open it in Safari or the ANUBIS Home Screen app. After confirmation, choose Continue to ANUBIS; Face ID registration is optional.');
   }catch(e){setAuthNote(e instanceof Error?e.message:'Could not send the magic link.');}
   finally{setAuthBusy(false);}
  };
@@ -789,5 +790,17 @@ export default function App(){
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
  <section className="belowgrid"><div className="card" id="actions-card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div><input className="compactinput" value={actionSummary} onChange={e=>setActionSummary(e.target.value)} placeholder="Describe a change to queue for review"/><select className="compactinput" value={actionRisk} onChange={e=>setActionRisk(e.target.value)}><option value="routine">Routine</option><option value="sensitive">Sensitive</option><option value="high_impact">High impact</option></select><button className="wideaction" onClick={addActionRequest} disabled={actionBusy||!actionSummary.trim()}><Plus size={14}/>{actionBusy?'Queueing…':'Queue for review'}</button>{actionNote&&<small className="formnote">{actionNote}</small>}{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. Requests are recorded for review only; this release does not execute write actions.</p>}</div><div className="card" id="roadmap-card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Groq chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
- <footer>ANUBIS AI <span>BUILD 0.3.0 · PERSONAL INTELLIGENCE</span><span className="footerstatus"><i className="dot green"/> CLOUD SERVICE ACTIVE</span></footer></>}</main></div></>;
+ <footer>ANUBIS AI <span>BUILD 0.3.0 · PERSONAL INTELLIGENCE</span><span className="footerstatus"><i className="dot green"/> CLOUD SERVICE ACTIVE</span></footer></>}
+ <div className="desktop-commandbar">
+  <div className="desktop-dock-status">
+   <span><i className="dot green"/> {status.toUpperCase()}</span>
+   <span>GROQ · CLOUD LINK</span>
+   <span><i className={'dot '+(remoteDevices.some(d=>!d.revoked_at&&d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000)?'green':'')}/> {remoteDevices.some(d=>!d.revoked_at&&d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000)?'PC AGENT ONLINE':'PC AGENT STANDBY'}</span>
+  </div>
+  <button className="desktop-talk-button" onClick={()=>{setVoiceOpen(true);startVoice();}}><AudioLines size={17}/> TALK TO ANUBIS <Mic size={15}/></button>
+  <div className="desktop-dock-actions">
+   <button onClick={()=>setActivePanel('chat')}><MessageSquare size={14}/> AI CHAT</button>
+   <button onClick={()=>setVoice(v=>!v)}>{voice?<Volume2 size={14}/>:<VolumeX size={14}/>} {voice?'SOUND ON':'MUTED'}</button>
+  </div>
+ </div></main></div></>;
 }
