@@ -156,9 +156,9 @@ export default function App(){
  const [reminderNote,setReminderNote]=useState('');
  const [activePanel,setActivePanel]=useState('overview');
  const [sidebarOpen,setSidebarOpen]=useState(false);
- const [clapEnabled,setClapEnabled]=useState(()=>localStorage.getItem('anubis-clap-enabled')==='true');
- const [wakeEnabled,setWakeEnabled]=useState(()=>localStorage.getItem('anubis-wake-enabled')==='true');
- const [continuousVoice,setContinuousVoice]=useState(()=>localStorage.getItem('anubis-continuous-voice')==='true');
+ const [clapEnabled,setClapEnabled]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-clap-enabled')==='true');
+ const [wakeEnabled,setWakeEnabled]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-wake-enabled')==='true');
+ const [continuousVoice,setContinuousVoice]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-continuous-voice')==='true');
  const [browserStatus,setBrowserStatus]=useState('Checking browser capabilities…');
  const continuousVoiceRef=useRef(continuousVoice);
  useEffect(()=>{continuousVoiceRef.current=continuousVoice;},[continuousVoice]);
@@ -440,6 +440,7 @@ export default function App(){
    if(permissionPrompt==='clap'&&!(window.AudioContext||(window as any).webkitAudioContext))throw new Error('This browser does not support the audio tools required for double-clap detection.');
    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
    stream.getTracks().forEach(track=>track.stop());
+   localStorage.setItem('anubis-voice-permission-v1','granted');
    const feature=permissionPrompt;setPermissionPrompt('');
    if(feature==='wake'){
     setClapEnabled(false);localStorage.setItem('anubis-clap-enabled','false');
