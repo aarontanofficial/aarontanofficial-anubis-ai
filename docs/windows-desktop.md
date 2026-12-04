@@ -17,7 +17,7 @@ Build locally on Windows with npm install, npm run build, and npx electron-build
 
 ## First sign-in
 
-The desktop app uses the same Supabase account as the ANUBIS PWA. It registers the anubis://auth/callback URI scheme so a magic link opened from an email client can return the authentication result to ANUBIS Desktop.
+The desktop app uses the same Supabase account as the ANUBIS PWA. It registers the anubis://auth/callback URI scheme as a per-user Windows URL association so a magic link opened from an email client can return the authentication result to ANUBIS Desktop. This is a user-level registry association, not a machine-wide installation; launching the portable executable again refreshes the association if you move the file.
 
 Before desktop sign-in, add this exact URL to Supabase Dashboard, Authentication, URL Configuration, Redirect URLs:
 
