@@ -386,3 +386,15 @@ h1 em,.hero-copy h2 em{color:#ff6672}
  .radar-ticks,.radar-sweep{width:210px;height:210px}
 }
 @media(prefers-reduced-motion:reduce){.radar-stage *{animation:none!important}}
+
+
+/* Restored ANUBIS guardian — crimson holographic presentation */
+.anubis-stage:not(.radar-stage){color:#ffe8eb}
+.anubis-stage:not(.radar-stage) .anubis-canvas{filter:drop-shadow(0 0 25px #ff263b88)}
+.anubis-stage:not(.radar-stage) .stage-scanline{border-color:#ff687533;box-shadow:inset 0 0 38px #ff263b12,0 0 38px #ff263b24}
+.anubis-stage:not(.radar-stage) .stage-label{color:#ffe0e3;text-shadow:0 0 14px #ff5261}
+.anubis-stage:not(.radar-stage) .stage-label i{color:#ff8791}
+.anubis-stage:not(.radar-stage)>b{color:#ffb5bc;text-shadow:0 0 14px #ff263b}
+.anubis-stage:not(.radar-stage)>small{color:#c28a91}
+.voice-screen .anubis-stage:not(.radar-stage){width:min(100%,360px)}
+@media(max-width:700px){.voice-screen .anubis-stage:not(.radar-stage){width:min(100%,330px)}}
