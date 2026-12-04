@@ -299,3 +299,12 @@ button,a,.card,.overview-tile,.nav,.quick,.iconbtn,.micbtn{transition-duration:.
 .message-content li::marker{color:#4b91b2}
 .message-content h4{margin:12px 0 5px;color:inherit;font-size:1em;font-weight:700}
 .message-content strong{font-weight:700;color:inherit}
+
+
+/* Keep chat history in its own scroll area instead of moving the whole page */
+.page-chat .chatpanel{height:calc(100dvh - 205px);min-height:0}
+.page-chat .messages{min-height:0;max-height:none;flex:1 1 auto;overflow-y:auto}
+@media(max-width:700px){
+ .page-chat .chatpanel{height:calc(100dvh - 165px);min-height:0}
+ .page-chat .messages{min-height:0;max-height:none;flex:1 1 auto;overflow-y:auto}
+}
