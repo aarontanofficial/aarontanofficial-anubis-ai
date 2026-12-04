@@ -645,16 +645,19 @@ export default function App(){
     const detect=()=>{
      if(stopped)return;
      analyser.getFloatTimeDomainData(samples);
-     let sum=0;for(let i=0;i<samples.length;i++)sum+=samples[i]*samples[i];
+     let sum=0;let peak=0;
+     for(let i=0;i<samples.length;i++){const v=Math.abs(samples[i]);sum+=v*v;if(v>peak)peak=v;}
      const rms=Math.sqrt(sum/samples.length);const now=performance.now();
-     if(rms>0.13&&now-clapLast.current>180){
+     // Claps are brief transients: use peak + RMS so the short impact is not diluted by the full audio buffer.
+     const clapHit=(peak>0.48&&rms>0.025)||(peak>0.72&&rms>0.012)||rms>0.105;
+     if(clapHit&&now-clapLast.current>220){
       clapLast.current=now;
       if(now-clapCooldown.current>1800){
-       if(clapLast.current-clapFirst.current<700&&clapFirst.current>0){
+       if(clapFirst.current>0&&now-clapFirst.current<950){
         clapCooldown.current=now;clapFirst.current=0;
-        setClapNote('Double clap detected · opening ANUBIS voice interface');
-        setVoiceOpen(true);startVoice();
-       }else{clapFirst.current=now;}
+        setClapNote('Double clap detected · voice interface opened · tap Start talking to speak');
+        setVoiceOpen(true);
+       }else{clapFirst.current=now;setClapNote('First clap detected · clap once more quickly');}
       }
      }
      clapFrame.current=requestAnimationFrame(detect);
