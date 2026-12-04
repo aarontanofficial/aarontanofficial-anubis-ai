@@ -107,6 +107,57 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
  return <button className={"anubis-stage "+(compact?"voice-stage":"")} onClick={onActivate} aria-label="ANUBIS holographic assistant"><div className="anubis-canvas" ref={mount}/><span className="stage-scanline"/><span className="stage-label">ANUBIS <i>· {speaking?"SPEAKING":listening?"LISTENING":thinking?"PROCESSING":"ONLINE"}</i></span><b>{compact?(speaking?"SPEAKING":listening?"LISTENING":thinking?"THINKING":"READY"):"ACTIVATE"}</b>{!compact&&<small>Tap to speak</small>}</button>;
 }
 
+
+function MeetingAssistant(){
+ const [stream,setStream]=useState<MediaStream|null>(null);
+ const [recording,setRecording]=useState(false);
+ const [seconds,setSeconds]=useState(0);
+ const [transcript,setTranscript]=useState('');
+ const [summary,setSummary]=useState('');
+ const [note,setNote]=useState('Ready · select your Google Meet tab to begin');
+ const [busy,setBusy]=useState(false);
+ const recorder=useRef<MediaRecorder|null>(null);
+ const chunks=useRef<Blob[]>([]);
+ const timer=useRef<number|undefined>(undefined);
+ useEffect(()=>()=>{if(timer.current)window.clearInterval(timer.current);stream?.getTracks().forEach(t=>t.stop());},[stream]);
+ const start=async()=>{
+  try{
+   if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Tab audio capture is not supported in this browser.');
+   const display=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+   const audio=display.getAudioTracks();
+   if(!audio.length){display.getTracks().forEach(t=>t.stop());throw new Error('No tab audio was shared. Select the Google Meet tab and enable “Share tab audio” in the browser picker.');}
+   const audioStream=new MediaStream(audio);
+   const mr=new MediaRecorder(audioStream,{mimeType:MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm'});
+   chunks.current=[];mr.ondataavailable=e=>{if(e.data.size)chunks.current.push(e.data);};
+   mr.onstop=()=>{const blob=new Blob(chunks.current,{type:mr.mimeType||'audio/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ANUBIS-Meeting-Audio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);setNote('Audio saved to your Downloads folder. Paste a transcript below for ANUBIS to create minutes.');};
+   mr.start(1000);recorder.current=mr;setStream(display);setRecording(true);setSeconds(0);setNote('Capturing shared tab audio · keep this tab open');
+   timer.current=window.setInterval(()=>setSeconds(v=>v+1),1000);
+   display.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(mr.state!=='inactive')mr.stop();setRecording(false);if(timer.current)window.clearInterval(timer.current);}));
+  }catch(e){setNote(e instanceof Error?e.message:'Could not start tab audio capture.');}
+ };
+ const stop=()=>{if(recorder.current&&recorder.current.state!=='inactive')recorder.current.stop();stream?.getTracks().forEach(t=>t.stop());setStream(null);setRecording(false);if(timer.current)window.clearInterval(timer.current);};
+ const makeMinutes=async()=>{
+  if(!transcript.trim()||busy)return;setBusy(true);setSummary('');
+  try{
+   if(!supabase)throw new Error('ANUBIS cloud service is not configured.');
+   const {data:{session}}=await supabase.auth.getSession();if(!session)throw new Error('Sign in to ANUBIS first.');
+   const prompt='Create accurate meeting minutes from this transcript. Do not invent attendees, decisions, owners or deadlines. Mark uncertain details as unclear. Return: meeting summary, discussion by topic, decisions, action items (task/owner/deadline), open questions, and follow-up agenda. Transcript:\\n'+transcript.trim();
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{message:prompt,history:[]}});if(error)throw error;if(data?.error)throw new Error(data.error);setSummary(data?.reply||'No minutes returned.');
+  }catch(e){setSummary('Could not generate minutes: '+(e instanceof Error?e.message:'Unknown error'));}
+  finally{setBusy(false);}
+ };
+ const time=(seconds:number)=>Math.floor(seconds/60).toString().padStart(2,'0')+':'+(seconds%60).toString().padStart(2,'0');
+ return <section className="meeting-workspace">
+  <div className="meeting-banner"><div><div className="eyebrow">GOOGLE MEET · DESKTOP EDGE / CHROME</div><h2>ANUBIS <em>Meeting Assistant</em></h2><p>Capture the audio from the Meet tab you explicitly share, then generate structured minutes from a transcript.</p></div><span className={'meeting-state '+(recording?'live':'')}>{recording?'CAPTURING':'STANDBY'}</span></div>
+  <div className="meeting-grid">
+   <div className="card meeting-capture"><div className="cardhead"><b>MEETING AUDIO CAPTURE</b><AudioLines size={17}/></div><p className="hint">Start this while your Google Meet is open in another tab. In the browser picker, choose the Meet tab and turn on <b>Share tab audio</b>.</p><div className="meeting-clock">{time(seconds)}</div><div className="meeting-controls">{!recording?<button className="wideaction" onClick={()=>void start()}><Radio size={15}/> Share Meet tab & start capture</button>:<button className="meeting-stop" onClick={stop}><MicOff size={15}/> Stop & save audio</button>}</div><small className="formnote">{note}</small><div className="meeting-warning"><ShieldCheck size={16}/> Get participant consent and follow your organization's recording policy. Audio is recorded locally in this browser and downloaded when you stop; it is not sent to ANUBIS automatically.</div></div>
+   <div className="card"><div className="cardhead"><b>TRANSCRIPT & NOTES</b><FileText size={17}/></div><p className="hint">Paste Google Meet captions or an existing transcript here. ANUBIS will turn it into meeting minutes, decisions and action items.</p><textarea className="meeting-transcript" value={transcript} onChange={e=>setTranscript(e.target.value)} placeholder="Paste meeting transcript or captions here…"/><button className="wideaction" disabled={busy||!transcript.trim()} onClick={()=>void makeMinutes()}><Sparkles size={15}/>{busy?'Preparing minutes…':'Generate meeting minutes'}</button></div>
+  </div>
+  {summary&&<div className="card meeting-summary"><div className="cardhead"><b>ANUBIS MEETING MINUTES</b><FileText size={17}/></div><pre>{summary}</pre><button className="wideaction" onClick={()=>{const blob=new Blob([summary],{type:'text/markdown'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ANUBIS-Meeting-Minutes.md';a.click();URL.revokeObjectURL(url);}}>Download minutes</button></div>}
+  <div className="meeting-limit">Important: this first release captures tab audio and generates minutes from supplied text. It does not yet perform live speech-to-text or identify speakers automatically.</div>
+ </section>;
+}
+
 export default function App(){
  const [messages,setMessages]=useState<Message[]>(starter);
  const [input,setInput]=useState('');
@@ -547,12 +598,14 @@ export default function App(){
  <button className={'nav '+(activePanel==='chat'?'active':'')} onClick={()=>{setActivePanel('chat');setSidebarOpen(false);}}><MessageSquare size={17}/> AI Assistant</button>
  <button className={'nav '+(activePanel==='projects'?'active':'')} onClick={()=>{setActivePanel('projects');setSidebarOpen(false);}}><BrainCircuit size={17}/> Projects</button>
  <button className={'nav '+(activePanel==='reports'?'active':'')} onClick={()=>{setActivePanel('reports');setSidebarOpen(false);requestReport();}}><FileText size={17}/> Reports</button>
+ <button className={'nav '+(activePanel==='meetings'?'active':'')} onClick={()=>{setActivePanel('meetings');setSidebarOpen(false);}}><AudioLines size={17}/> Meetings</button>
  <button className={'nav '+(activePanel==='tasks'?'active':'')} onClick={()=>{setActivePanel('tasks');setSidebarOpen(false);}}><ListTodo size={17}/> Tasks & reminders</button>
  <button className={'nav '+(activePanel==='actions'?'active':'')} onClick={()=>{setActivePanel('actions');setSidebarOpen(false);}}><Command size={17}/> Action center</button>
  <button className={'nav '+(activePanel==='settings'?'active':'')} onClick={()=>{setActivePanel('settings');setSidebarOpen(false);}}><SlidersHorizontal size={17}/> Settings</button>
  <div className="navlabel spaced">CONNECTED SOURCES</div><div className="source"><Github size={17}/><span>GitHub</span><i>{projects.some(p=>p.source_type==='github')?'Connected':'Not connected'}</i></div><div className="source"><Zap size={17}/><span>Supabase</span><i>{isConfigured?'Connected':'Pending'}</i></div>
  <div className="sidebarbottom"><div className="security"><ShieldCheck size={17}/><div><b>Balanced autonomy</b><small>Approval for sensitive actions</small></div></div><button className="nav" onClick={()=>setVoice(v=>!v)}>{voice?<Volume2 size={17}/>:<VolumeX size={17}/>} Voice {voice?'on':'off'}</button><button className="nav" onClick={()=>{void supabase?.auth.signOut();}}><Settings2 size={17}/> Sign out</button><div className="profile"><div className="avatar">A</div><div><b>ANUBIS Operator</b><small>{status}</small></div><ChevronDown size={15}/></div></div></aside>
- <main className={`main page-${activePanel}`}><header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GROQ PERSONAL AI</div><h1>{({overview:<>Good day. <em>Welcome back.</em></>,chat:<>Your personal <em>AI assistant.</em></>,projects:<>Project <em>intelligence.</em></>,reports:<>Your <em>reports.</em></>,tasks:<>Tasks & <em>reminders.</em></>,actions:<>Action <em>center.</em></>,settings:<>Operator <em>settings.</em></>} as any)[activePanel]}</h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
+ <main className={`main page-${activePanel}`}><header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GROQ PERSONAL AI</div><h1>{({overview:<>Good day. <em>Welcome back.</em></>,chat:<>Your personal <em>AI assistant.</em></>,projects:<>Project <em>intelligence.</em></>,reports:<>Your <em>reports.</em></>,tasks:<>Tasks & <em>reminders.</em></>,actions:<>Action <em>center.</em></>,settings:<>Operator <em>settings.</em></>,meetings:<>Meeting <em>assistant.</em></>} as any)[activePanel]}</h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
+ {activePanel==='meetings'?<MeetingAssistant/>:<>
  <section className="metrics"><div className="metric"><span>AGENT STATUS</span><b><i className="dot green"/> Ready</b><small>Authenticated cloud assistant</small></div><div className="metric"><span>REGISTERED PROJECTS</span><b>{projects.length} projects</b><small>GitHub read-only intelligence</small></div><div className="metric"><span>PENDING ACTIONS</span><b>{actions.filter(a=>a.status==='pending'||a.status==='awaiting_approval').length}</b><small>Nothing executes without approval</small></div><div className="metric"><span>AI SERVICE</span><b>Groq</b><small>Server-side API key</small></div></section>
  <section className="anubis-hero"><div className="hero-copy"><div className="eyebrow">YOUR PERSONAL AI OPERATOR</div><h2>At your command. <em>Always ready.</em></h2><p>Talk naturally, ask for project intelligence, or send approved commands to your paired Windows PC.</p><div className="hero-meta"><span><i className="dot green"/> GROQ ONLINE</span><span><i className={'dot '+(remoteDevices.some(d=>!d.revoked_at&&d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000)?'green':'')}/> {remoteDevices.some(d=>!d.revoked_at&&d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000)?'LAPTOP CONNECTED':'LAPTOP STANDBY'}</span></div></div><AnubisHologram onActivate={()=>{setVoiceOpen(true);startVoice();}}/></section>
  <section className="overview-grid">
@@ -586,5 +639,5 @@ export default function App(){
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
  <section className="belowgrid"><div className="card" id="actions-card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div><input className="compactinput" value={actionSummary} onChange={e=>setActionSummary(e.target.value)} placeholder="Describe a change to queue for review"/><select className="compactinput" value={actionRisk} onChange={e=>setActionRisk(e.target.value)}><option value="routine">Routine</option><option value="sensitive">Sensitive</option><option value="high_impact">High impact</option></select><button className="wideaction" onClick={addActionRequest} disabled={actionBusy||!actionSummary.trim()}><Plus size={14}/>{actionBusy?'Queueing…':'Queue for review'}</button>{actionNote&&<small className="formnote">{actionNote}</small>}{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. Requests are recorded for review only; this release does not execute write actions.</p>}</div><div className="card" id="roadmap-card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Groq chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
- <footer>ANUBIS AI <span>BUILD 0.3.0 · PERSONAL INTELLIGENCE</span><span className="footerstatus"><i className="dot green"/> CLOUD SERVICE ACTIVE</span></footer></main></div></>;
+ <footer>ANUBIS AI <span>BUILD 0.3.0 · PERSONAL INTELLIGENCE</span><span className="footerstatus"><i className="dot green"/> CLOUD SERVICE ACTIVE</span></footer></>}</main></div></>;
 }
