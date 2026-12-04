@@ -308,3 +308,81 @@ button,a,.card,.overview-tile,.nav,.quick,.iconbtn,.micbtn{transition-duration:.
  .page-chat .chatpanel{height:calc(100dvh - 165px);min-height:0}
  .page-chat .messages{min-height:0;max-height:none;flex:1 1 auto;overflow-y:auto}
 }
+
+
+/* ANUBIS RED COMMAND INTERFACE — inspired by the supplied JARVIS reference */
+:root{--anubis-red:#ff263b;--anubis-red-soft:#ff6874;--anubis-green:#38e6a4}
+body{background:radial-gradient(ellipse at 72% -18%,#3b1019 0,transparent 43%),#080609}
+.sidebar{background:#0b080b;border-color:#32131a}
+.brandmark{border-color:#6d2029;color:#ff6975;background:linear-gradient(145deg,#351016,#160b10);box-shadow:0 0 22px #ff263b24}
+.nav.active{color:#ffe0e2;background:#2b1118;box-shadow:inset 2px 0 var(--anubis-red)}
+.nav:hover{background:#211015;color:#ffe1e3}
+.main .eyebrow{color:#c67a80}
+.pulse,.dot{background:var(--anubis-green);box-shadow:0 0 10px #38e6a4}
+h1 em,.hero-copy h2 em{color:#ff6672}
+.anubis-hero{min-height:320px;border-color:#67212a;background:radial-gradient(ellipse at 77% 50%,#5b111d 0,transparent 43%),linear-gradient(115deg,#1a0b10,#0b080c 72%);box-shadow:0 20px 60px #0008,inset 0 0 45px #ff263b0b}
+.anubis-hero:after{border-color:#ff536033;box-shadow:0 0 0 24px #ff536014,0 0 0 48px #ff53600a}
+.hero-copy h2{color:#fff0f0}
+.hero-copy p{color:#c09da2}
+.hero-meta span{color:#d4a9ad}
+.anubis-stage.radar-stage{flex:0 0 min(52%,500px);height:315px;min-width:280px;justify-content:flex-end;gap:6px;padding:0 0 8px;color:#ffe7e8;overflow:hidden}
+.radar-display{position:absolute;inset:0 0 28px;display:grid;place-items:center;isolation:isolate;overflow:hidden}
+.radar-grid{position:absolute;width:88%;height:88%;border:1px solid #ff344522;border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 23px,#ff35451a 24px 25px),linear-gradient(90deg,transparent 49.8%,#ff35451a 50%,transparent 50.2%),linear-gradient(transparent 49.8%,#ff35451a 50%,transparent 50.2%);mask-image:radial-gradient(circle,#000 50%,transparent 75%)}
+.radar-ring{position:absolute;border-radius:50%;border:1px solid #ff3445;box-shadow:0 0 13px #ff263b33,inset 0 0 13px #ff263b12}
+.radar-ring-outer{width:245px;height:245px;border-color:#31d99a;opacity:.82;animation:radar-rotate 28s linear infinite}
+.radar-ring-mid{width:208px;height:208px;border-style:dashed;border-color:#ff5261;animation:radar-rotate-reverse 24s linear infinite}
+.radar-ring-inner{width:166px;height:166px;border-width:2px;border-color:#ff3445;box-shadow:0 0 25px #ff263b48,inset 0 0 28px #ff263b26;animation:radar-pulse 3s ease-in-out infinite}
+.radar-ticks{position:absolute;width:224px;height:224px;border-radius:50%;background:repeating-conic-gradient(from 0deg,#ff6672 0deg 1deg,transparent 1deg 15deg);mask:radial-gradient(circle,transparent 0 61%,#000 62% 64%,transparent 65%);opacity:.8;animation:radar-rotate 50s linear infinite}
+.radar-sweep{position:absolute;width:220px;height:220px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg,transparent 300deg,#ff263b0b 330deg,#ff5361aa 359deg,transparent 360deg);animation:radar-rotate 5s linear infinite;filter:drop-shadow(0 0 5px #ff263b)}
+.radar-core{position:relative;z-index:2;width:116px;height:116px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #ff8b94;background:radial-gradient(circle at 50% 45%,#f33143 0,#8d1425 38%,#21070d 73%);box-shadow:0 0 18px #ff263b99,0 0 52px #ff263b55,inset 0 0 24px #ff9ba455;overflow:hidden}
+.radar-core:before,.radar-core:after{content:"";position:absolute;inset:8px;border:1px solid #ffb0b555;border-radius:50%;animation:radar-pulse 2.8s ease-in-out infinite}
+.radar-core:after{inset:17px;border-color:#ffb0b533;animation-delay:1.2s}
+.radar-core strong{position:relative;z-index:2;font-size:11px;letter-spacing:3px;color:#fff;text-shadow:0 0 12px #fff}
+.radar-core small{position:relative;z-index:2;margin-top:8px;font-size:6px;letter-spacing:1.5px;color:#ffd4d7}
+.radar-core-glow{position:absolute;inset:0;background:linear-gradient(120deg,transparent 20%,#ffffff18 48%,transparent 72%);animation:radar-glint 4s ease-in-out infinite}
+.radar-blip{position:absolute;z-index:3;width:6px;height:6px;border-radius:50%;background:#43ffb0;box-shadow:0 0 9px #43ffb0}
+.blip-one{top:23%;left:28%}.blip-two{right:23%;top:39%;background:#ff6976;box-shadow:0 0 9px #ff6976}.blip-three{left:34%;bottom:23%;width:4px;height:4px}
+.radar-readout{position:absolute;top:42%;font-size:6px;line-height:1.8;letter-spacing:1px;color:#d58b91;text-align:left}
+.radar-readout b{color:#5be8b1;font-size:7px}
+.readout-left{left:3%}.readout-right{right:3%;text-align:right}
+.radar-coordinates{position:absolute;bottom:2px;font-size:6px;letter-spacing:1.5px;color:#a85c65}
+.radar-stage .stage-label{top:7px;right:3%;color:#ffe1e3;text-shadow:0 0 12px #ff5261}
+.radar-stage .stage-label i{color:#ff7c86}
+.radar-stage>b{font-size:9px;letter-spacing:2.5px;color:#ffb9bf;text-shadow:0 0 12px #ff263b}
+.radar-stage>small{color:#b87b82}
+.radar-stage:hover .radar-core{box-shadow:0 0 26px #ff263bcc,0 0 70px #ff263b77,inset 0 0 28px #ff9ba477}
+.radar-speaking .radar-core{animation:radar-speaking .65s ease-in-out infinite alternate}
+.radar-listening .radar-ring-outer{border-color:#42f5b2;box-shadow:0 0 20px #38e6a4aa}
+.radar-listening .radar-core{box-shadow:0 0 28px #38e6a4aa,0 0 68px #38e6a455,inset 0 0 28px #ff9ba477}
+.radar-processing .radar-ring-mid{border-color:#ffd36b}
+.radar-processing .radar-sweep{animation-duration:1.5s}
+@keyframes radar-rotate{to{transform:rotate(360deg)}}
+@keyframes radar-rotate-reverse{to{transform:rotate(-360deg)}}
+@keyframes radar-pulse{50%{transform:scale(1.045);opacity:.72}}
+@keyframes radar-glint{0%,100%{transform:translateX(-110%)}50%{transform:translateX(110%)}}
+@keyframes radar-speaking{to{transform:scale(1.06);filter:brightness(1.3)}}
+.metric,.card,.chatpanel{border-color:#38202a}
+.card,.chatpanel{background:linear-gradient(155deg,#1a1118,#0d0a0e)}
+.panelhead,.composer{border-color:#40212a}
+.paneltitle .agenticon{color:#ff6875}
+.sendbtn{background:#ff5968;color:#21070b}
+.micbtn.recording{border-color:#ff5968;color:#ff8791}
+.quick:hover{color:#ff8b94}
+.overview-tile{border-color:#43212a;background:linear-gradient(145deg,#211118,#100b10)}
+.overview-tile:hover{border-color:#a83a49;background:linear-gradient(145deg,#32131c,#160b10)}
+.tile-icon{border-color:#5b2832;color:#ff8c96;background:#32151d}
+.tile-link{color:#ff9da5}
+.voiceveil{background:radial-gradient(ellipse at 50% 35%,#4b111c,#050407 72%)}
+.voice-screen{border-color:#77232f;background:radial-gradient(ellipse at 50% 42%,#351018,#0b080c 74%);box-shadow:0 28px 100px #000c,inset 0 0 60px #ff263b0c}
+.voice-close{border-color:#5b2630;background:#1d0d12;color:#ffd5d8}
+.voice-screen h2{color:#fff0f1}
+.voice-screen .voice-state,.voice-screen .voice-privacy{color:#c18b91}
+.voice-screen .voice-start{background:#e93a4d;color:#fff;border-color:#ff7380}
+.voice-screen .voice-response,.voice-screen .voice-transcript{border-color:#51212b;background:#1a0d12}
+@media(max-width:700px){
+ .anubis-hero{min-height:500px;padding:23px 17px 10px}
+ .anubis-stage.radar-stage{width:min(100%,390px);height:310px;min-width:0;flex:0 0 auto;margin-top:8px}
+ .radar-ring-outer{width:235px;height:235px}.radar-ring-mid{width:198px;height:198px}.radar-ring-inner{width:156px;height:156px}
+ .radar-ticks,.radar-sweep{width:210px;height:210px}
+}
+@media(prefers-reduced-motion:reduce){.radar-stage *{animation:none!important}}
