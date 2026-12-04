@@ -285,9 +285,13 @@ export default function App(){
  useEffect(()=>{continuousVoiceRef.current=continuousVoice;},[continuousVoice]);
  const [wakeNote,setWakeNote]=useState('Off · enable to use “Hoy, ANUBIS” wake word');
  const wakeRecognition=useRef<any>(null);
- const [permissionPrompt,setPermissionPrompt]=useState<''|'wake'|'continuous'>('');
+ const [permissionPrompt,setPermissionPrompt]=useState<''|'wake'|'continuous'|'snap'>('');
  const [permissionBusy,setPermissionBusy]=useState(false);
  const [permissionError,setPermissionError]=useState('');
+ const [snapWakeEnabled,setSnapWakeEnabled]=useState(()=>localStorage.getItem('anubis-snap-wake')==='true');
+ const [snapWakeNote,setSnapWakeNote]=useState('Off · enable once to allow local finger-snap detection');
+ const snapWakeStream=useRef<MediaStream|null>(null);
+ const snapWakeContext=useRef<AudioContext|null>(null);
  const messagesContainer=useRef<HTMLDivElement>(null);
  const stickToLatest=useRef(true);
  const recognition=useRef<any>(null);
@@ -616,6 +620,10 @@ export default function App(){
  };
  const toggleWakeActivation=()=>{if(/iPhone|iPad|iPod/i.test(navigator.userAgent)){setWakeNote('Not available on iPhone PWA · iOS does not reliably support background wake-word listening');return;}if(wakeEnabled){setWakeEnabled(false);localStorage.setItem('anubis-wake-enabled','false');setWakeNote('Off · wake-word listener stopped');return;}setPermissionError('');setPermissionPrompt('wake');};
  const toggleContinuousConversation=()=>{if(continuousVoice){setContinuousVoice(false);localStorage.setItem('anubis-continuous-voice','false');return;}setPermissionError('');setPermissionPrompt('continuous');};
+ const toggleSnapWake=()=>{
+  if(snapWakeEnabled){setSnapWakeEnabled(false);localStorage.setItem('anubis-snap-wake','false');setSnapWakeNote('Off · finger-snap detector stopped');return;}
+  setPermissionError('');setPermissionPrompt('snap');
+ };
  const confirmVoicePermission=async()=>{
   if(permissionBusy||!permissionPrompt)return;
   setPermissionBusy(true);setPermissionError('');
@@ -623,19 +631,83 @@ export default function App(){
    if(!window.isSecureContext)throw new Error('Microphone access requires the secure HTTPS ANUBIS website.');
    if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser does not provide microphone access. Try the latest Safari, Edge or Chrome.');
    if(permissionPrompt==='wake'&&!((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition))throw new Error('This browser does not support continuous speech recognition. Try desktop Edge or Chrome.');
-   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   const stream=await navigator.mediaDevices.getUserMedia({audio:permissionPrompt==='snap'?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:true});
    stream.getTracks().forEach(track=>track.stop());
    localStorage.setItem('anubis-voice-permission-v1','granted');
    const feature=permissionPrompt;setPermissionPrompt('');
    if(feature==='wake'){
     setWakeEnabled(true);localStorage.setItem('anubis-wake-enabled','true');
     setWakeNote('Microphone permission granted · starting Hoy, ANUBIS listener…');
+   }else if(feature==='snap'){
+    setSnapWakeEnabled(true);localStorage.setItem('anubis-snap-wake','true');
+    setSnapWakeNote('Starting local finger-snap detector…');
    }else{
     setContinuousVoice(true);localStorage.setItem('anubis-continuous-voice','true');
    }
   }catch(e){setPermissionError(e instanceof Error?e.message:'Microphone permission was not granted. You can enable it later in browser settings.');}
   finally{setPermissionBusy(false);}
  };
+ useEffect(()=>{
+  if(!snapWakeEnabled||!authUser||voiceOpen||busy)return;
+  let cancelled=false,frame=0,firstSnapAt=0,lastSnapAt=0;
+  let audioContext:AudioContext|null=null,stream:MediaStream|null=null;
+  let analyser:AnalyserNode|null=null;
+  const stop=()=>{
+   if(frame)cancelAnimationFrame(frame);
+   stream?.getTracks().forEach(track=>track.stop());
+   if(audioContext&&audioContext.state!=='closed')void audioContext.close();
+   if(snapWakeStream.current===stream)snapWakeStream.current=null;
+   if(snapWakeContext.current===audioContext)snapWakeContext.current=null;
+  };
+  const begin=async()=>{
+   try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('This browser does not support microphone capture.');
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+    if(cancelled){stream.getTracks().forEach(t=>t.stop());return;}
+    snapWakeStream.current=stream;
+    const AudioContextCtor=window.AudioContext||(window as any).webkitAudioContext;
+    if(!AudioContextCtor)throw new Error('Web Audio is not available in this browser.');
+    audioContext=new AudioContextCtor();snapWakeContext.current=audioContext;
+    if(audioContext.state==='suspended')await audioContext.resume();
+    const source=audioContext.createMediaStreamSource(stream);
+    analyser=audioContext.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.12;source.connect(analyser);
+    const timeData=new Uint8Array(analyser.fftSize),freqData=new Uint8Array(analyser.frequencyBinCount);
+    setSnapWakeNote('Listening locally for two finger snaps · microphone audio stays on this device');
+    const detect=()=>{
+     if(cancelled||!analyser)return;
+     analyser.getByteTimeDomainData(timeData);analyser.getByteFrequencyData(freqData);
+     let sum=0,peak=0;
+     for(let i=0;i<timeData.length;i++){const v=(timeData[i]-128)/128;sum+=v*v;peak=Math.max(peak,Math.abs(v));}
+     const rms=Math.sqrt(sum/timeData.length);
+     let high=0,total=0;
+     const nyquist=audioContext!.sampleRate/2;
+     for(let i=0;i<freqData.length;i++){const hz=i/freqData.length*nyquist;const energy=freqData[i];total+=energy;if(hz>=1800&&hz<=10000)high+=energy;}
+     const highRatio=total?high/total:0;
+     const now=performance.now();
+     const snapLike=rms>.035&&peak>.19&&highRatio>.20&&now-lastSnapAt>170;
+     if(snapLike){
+      lastSnapAt=now;
+      if(firstSnapAt&&now-firstSnapAt<=1150){
+       firstSnapAt=0;cancelled=true;stop();
+       setSnapWakeNote('Double snap detected · opening ANUBIS Talk');
+       setVoiceOpen(true);
+       window.setTimeout(()=>{void startVoiceRecording();},120);
+       return;
+      }
+      firstSnapAt=now;
+      setSnapWakeNote('One snap detected · snap once more to wake ANUBIS');
+     }else if(firstSnapAt&&now-firstSnapAt>1150){firstSnapAt=0;setSnapWakeNote('Listening locally for two finger snaps · one snap alone will not activate');}
+     frame=requestAnimationFrame(detect);
+    };
+    frame=requestAnimationFrame(detect);
+   }catch(e){
+    setSnapWakeNote('Could not start snap detection: '+(e instanceof Error?e.message:'microphone unavailable'));
+    setSnapWakeEnabled(false);localStorage.setItem('anubis-snap-wake','false');stop();
+   }
+  };
+  void begin();
+  return()=>{cancelled=true;stop();};
+ },[snapWakeEnabled,authUser,voiceOpen,busy]);
  useEffect(()=>{
   if(!wakeEnabled||voiceOpen||listening||speaking||busy)return;
   const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
@@ -667,71 +739,7 @@ export default function App(){
 
  ;
 
-   useEffect(()=>{localStorage.removeItem('anubis-clap-enabled');},[]);
-  useEffect(()=>{
-   if(voiceOpen||busy||!authUser)return;
-   let start:{x:number;y:number;time:number;id:number}|null=null;
-   let firstFlickAt=0;
-   let activated=false;
-   const isIgnored=(target:EventTarget|null)=>{
-    const element=target as HTMLElement|null;
-    return !!element?.closest('input,textarea,select,a,[data-no-wake-gesture]');
-   };
-   const acceptFlick=(x:number,y:number,elapsed:number)=>{
-    if(Math.abs(x)<55||Math.abs(y)>60||elapsed>650)return;
-    const now=performance.now();
-    if(firstFlickAt>0&&now-firstFlickAt<=1400&&!activated){
-     activated=true;firstFlickAt=0;
-     startVoice();
-    }else{
-     firstFlickAt=now;
-    }
-   };
-   const isTouchDevice='ontouchstart' in window||navigator.maxTouchPoints>0;
-   if(isTouchDevice){
-    const onTouchStart=(event:TouchEvent)=>{
-     if(isIgnored(event.target)||event.touches.length!==1)return;
-     const touch=event.changedTouches[0]||event.touches[0];
-     start={x:touch.clientX,y:touch.clientY,time:performance.now(),id:touch.identifier};
-    };
-    const onTouchEnd=(event:TouchEvent)=>{
-     if(!start)return;
-     const touch=Array.from(event.changedTouches).find(t=>t.identifier===start?.id);
-     if(!touch){start=null;return;}
-     const elapsed=performance.now()-start.time;
-     const dx=touch.clientX-start.x,dy=touch.clientY-start.y;
-     start=null;acceptFlick(dx,dy,elapsed);
-    };
-    const onTouchCancel=()=>{start=null;};
-    window.addEventListener('touchstart',onTouchStart,{passive:true});
-    window.addEventListener('touchend',onTouchEnd,{passive:true});
-    window.addEventListener('touchcancel',onTouchCancel,{passive:true});
-    return()=>{
-     window.removeEventListener('touchstart',onTouchStart);
-     window.removeEventListener('touchend',onTouchEnd);
-     window.removeEventListener('touchcancel',onTouchCancel);
-    };
-   }
-   const onPointerDown=(event:PointerEvent)=>{
-    if(event.pointerType==='mouse'&&event.button!==0)return;
-    if(isIgnored(event.target))return;
-    start={x:event.clientX,y:event.clientY,time:performance.now(),id:event.pointerId};
-   };
-   const onPointerUp=(event:PointerEvent)=>{
-    if(!start||start.id!==event.pointerId)return;
-    const dx=event.clientX-start.x,dy=event.clientY-start.y,elapsed=performance.now()-start.time;
-    start=null;acceptFlick(dx,dy,elapsed);
-   };
-   const onPointerCancel=()=>{start=null;};
-   window.addEventListener('pointerdown',onPointerDown,{passive:true});
-   window.addEventListener('pointerup',onPointerUp,{passive:true});
-   window.addEventListener('pointercancel',onPointerCancel,{passive:true});
-   return()=>{
-    window.removeEventListener('pointerdown',onPointerDown);
-    window.removeEventListener('pointerup',onPointerUp);
-    window.removeEventListener('pointercancel',onPointerCancel);
-   };
-  },[voiceOpen,busy,authUser]);
+   useEffect(()=>{localStorage.removeItem('anubis-clap-enabled');localStorage.removeItem('anubis-screen-flick-enabled');},[]);
 const addActionRequest=async()=>{
   if(!actionSummary.trim()||!supabase||actionBusy)return;
   setActionBusy(true);setActionNote('');
@@ -791,7 +799,7 @@ const addActionRequest=async()=>{
  <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
- <div className="card" id="gesture-wake-card"><div className="cardhead"><b>SCREEN FLICK WAKE</b><Zap size={16}/></div><p className="hint">Clap detection has been removed. While ANUBIS is open and signed in, make two quick horizontal finger flicks within 1.4 seconds to wake the voice interface and begin listening. A single flick does nothing. No camera or always-on microphone is used for this gesture.</p><div className="projectitem"><div><b>Finger flick gesture</b><small>Enabled automatically · double horizontal flick · touch-enabled · foreground only</small></div><span className="pending">ON</span></div><small className="hint">The iPhone must have ANUBIS open and awake. iOS does not allow a PWA to detect screen gestures while locked or closed. Tap-to-talk remains available.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Desktop-only experimental feature. Say “Hoy, ANUBIS” to open voice input where continuous browser speech recognition is supported. On iPhone, use tap-to-talk instead.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Not reliable on iPhone or when the device is locked. iPhone voice commands use an explicit recording action instead.</small></div><div className="card" id="browser-card"><div className="cardhead"><b>BROWSER & DEVICE COMPATIBILITY</b><Settings2 size={16}/></div><p className="hint">{browserStatus}</p><div className="projectitem"><div><b>Secure context</b><small>{window.isSecureContext?'HTTPS / secure context available':'HTTPS required for microphone access'}</small></div></div><div className="projectitem"><div><b>Speech recognition</b><small>{((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition)?'Available in this browser':'Not exposed by this browser'}</small></div></div><div className="projectitem"><div><b>Speech synthesis</b><small>{'speechSynthesis' in window?'Available':'Not available'}</small></div></div><small className="hint">On iPhone, screen-flick wake and tap-to-record are available while ANUBIS is open. Background wake-word listening is not reliable. Keep ANUBIS open and the screen awake.</small></div><div className="card" id="continuous-card"><div className="cardhead"><b>CONTINUOUS CONVERSATION</b><AudioLines size={16}/></div><p className="hint">Experimental. After ANUBIS finishes speaking, it can reopen voice input. On iPhone, you must tap Stop recording for each turn; this is not background listening.</p><div className="projectitem"><div><b>Hands-free conversation</b><small>{continuousVoice?'Enabled · listen again after each reply':'Disabled · one command per activation'}</small></div><button className="textaction" onClick={toggleContinuousConversation}>{continuousVoice?'Disable':'Enable'}</button></div></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · REFINED BRITISH</b><Volume2 size={16}/></div><p className="hint">A composed gentleman-butler delivery: deeper, warm and deliberate. ANUBIS prefers an installed British English voice and falls back gracefully when one is unavailable.</p><div className="projectitem"><div><b>Speech voice</b><small>{getSpeechVoiceLabel()}</small></div></div><label className="voice-setting-label" htmlFor="anubis-speech-voice">Available English voices</label><select id="anubis-speech-voice" className="compactinput" value={selectedSpeechVoice} onChange={e=>{setSelectedSpeechVoice(e.target.value);localStorage.setItem('anubis-speech-voice',e.target.value);setVoiceNote('Voice preference saved on this device.');}}><option value="">Automatic · best British voice</option>{speechVoices.filter(v=>/^en/i.test(v.lang)).map(v=><option key={v.voiceURI} value={v.name}>{v.name} · {v.lang}</option>)}</select><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">Delivery settings: rate 0.90 · pitch 0.82. Voice availability varies by browser and operating system. This changes spoken replies, not microphone recognition.</small></div>
+ <div className="card" id="snap-wake-card"><div className="cardhead"><b>FINGER-SNAP WAKE</b><AudioLines size={16}/></div><p className="hint">Detects two quick finger snaps through the microphone. Audio is analysed locally on this device and is not uploaded or recorded. Keep ANUBIS open in the foreground. iPhone may suspend listening when locked or backgrounded.</p><div className="projectitem"><div><b>Acoustic double-snap detector</b><small>{snapWakeNote}</small></div><button className="textaction" onClick={toggleSnapWake}>{snapWakeEnabled?'Turn off':'Enable'}</button></div><small className="hint">Microphone permission is required once. A single snap will not open Talk. Two matching sharp sounds within about 1.15 seconds will activate it. Sensitivity may need tuning on your iPhone.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Desktop-only experimental feature. Say “Hoy, ANUBIS” to open voice input where continuous browser speech recognition is supported. On iPhone, use tap-to-talk instead.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Not reliable on iPhone or when the device is locked. iPhone voice commands use an explicit recording action instead.</small></div><div className="card" id="browser-card"><div className="cardhead"><b>BROWSER & DEVICE COMPATIBILITY</b><Settings2 size={16}/></div><p className="hint">{browserStatus}</p><div className="projectitem"><div><b>Secure context</b><small>{window.isSecureContext?'HTTPS / secure context available':'HTTPS required for microphone access'}</small></div></div><div className="projectitem"><div><b>Speech recognition</b><small>{((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition)?'Available in this browser':'Not exposed by this browser'}</small></div></div><div className="projectitem"><div><b>Speech synthesis</b><small>{'speechSynthesis' in window?'Available':'Not available'}</small></div></div><small className="hint">On iPhone, screen-flick wake and tap-to-record are available while ANUBIS is open. Background wake-word listening is not reliable. Keep ANUBIS open and the screen awake.</small></div><div className="card" id="continuous-card"><div className="cardhead"><b>CONTINUOUS CONVERSATION</b><AudioLines size={16}/></div><p className="hint">Experimental. After ANUBIS finishes speaking, it can reopen voice input. On iPhone, you must tap Stop recording for each turn; this is not background listening.</p><div className="projectitem"><div><b>Hands-free conversation</b><small>{continuousVoice?'Enabled · listen again after each reply':'Disabled · one command per activation'}</small></div><button className="textaction" onClick={toggleContinuousConversation}>{continuousVoice?'Disable':'Enable'}</button></div></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · REFINED BRITISH</b><Volume2 size={16}/></div><p className="hint">A composed gentleman-butler delivery: deeper, warm and deliberate. ANUBIS prefers an installed British English voice and falls back gracefully when one is unavailable.</p><div className="projectitem"><div><b>Speech voice</b><small>{getSpeechVoiceLabel()}</small></div></div><label className="voice-setting-label" htmlFor="anubis-speech-voice">Available English voices</label><select id="anubis-speech-voice" className="compactinput" value={selectedSpeechVoice} onChange={e=>{setSelectedSpeechVoice(e.target.value);localStorage.setItem('anubis-speech-voice',e.target.value);setVoiceNote('Voice preference saved on this device.');}}><option value="">Automatic · best British voice</option>{speechVoices.filter(v=>/^en/i.test(v.lang)).map(v=><option key={v.voiceURI} value={v.name}>{v.name} · {v.lang}</option>)}</select><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">Delivery settings: rate 0.90 · pitch 0.82. Voice availability varies by browser and operating system. This changes spoken replies, not microphone recognition.</small></div>
  <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
