@@ -11,39 +11,39 @@ type RemoteDevice={id:string;device_name:string;created_at:string;last_seen_at?:
 type RemoteCommand={id:string;device_id:string;command:{type:string;app?:string;site?:string;query?:string};status:string;result?:{message?:string}|null;created_at:string};
 function parseRemoteCommands(text:string){
  const q=text.toLowerCase();
- if(!/\\b(open|launch|start|visit|go to|check|search|look\\s*up|find)\\b/.test(q))return [] as Array<Record<string,string>>;
+ if(!/\b(open|launch|start|visit|go to|check|search|look\s*up|find)\b/.test(q))return [] as Array<Record<string,string>>;
  const commands:Array<Record<string,string>>=[];
  const add=(type:string,key:string,value:string,extra?:Record<string,string>)=>{
   if(!commands.some(x=>x.type===type&&x[key]===value&&x.query===(extra?.query??'')))commands.push({type,[key]:value,...extra});
  };
  const youtubePatterns=[
-  /\\b(?:search|look\\s*up|find)\\s+(?:for\\s+)?(.+?)\\s+(?:on|in)\\s+youtube\\b/i,
-  /\\byoutube\\b.*?\\b(?:search|look\\s*up|find)\\s+(?:for\\s+)?(.+)$/i,
-  /\\b(?:search|look\\s*up|find)\\s+youtube\\s+(?:for\\s+)?(.+)$/i
+  /\b(?:search|look\s*up|find)\s+(?:for\s+)?(.+?)\s+(?:on|in)\s+youtube\b/i,
+  /\byoutube\b.*?\b(?:search|look\s*up|find)\s+(?:for\s+)?(.+)$/i,
+  /\b(?:search|look\s*up|find)\s+youtube\s+(?:for\s+)?(.+)$/i
  ];
  let youtubeQuery='';
  for(const pattern of youtubePatterns){
   const match=text.match(pattern);
-  if(match?.[1]){youtubeQuery=match[1].trim().replace(/^[\\s"'“”‘’]+|[\\s"'“”‘’]+$/g,'').replace(/[.!?]+$/,'').trim();if(youtubeQuery)break;}
+  if(match?.[1]){youtubeQuery=match[1].trim().replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g,'').replace(/[.!?]+$/,'').trim();if(youtubeQuery)break;}
  }
  if(youtubeQuery){
   if(youtubeQuery.length>200)youtubeQuery=youtubeQuery.slice(0,200);
   add('open_site','site','youtube',{query:youtubeQuery});
   return commands;
  }
- if(/\\b(edge|microsoft edge)\\b/.test(q))add('launch_app','app','edge');
- if(/\\b(chrome|google chrome)\\b/.test(q))add('launch_app','app','chrome');
- if(/\\b(spotify)\\b/.test(q))add('launch_app','app','spotify');
- if(/\\b(notepad)\\b/.test(q))add('launch_app','app','notepad');
- if(/\\b(calculator|calc)\\b/.test(q))add('launch_app','app','calculator');
- if(/\\b(file explorer|explorer)\\b/.test(q))add('launch_app','app','explorer');
- if(/\\b(vs code|visual studio code)\\b/.test(q))add('launch_app','app','vscode');
- if(/(content tracking\\s*:\\s*posting|facebook post workspace|skytrufiber posting chat|sky.*posting.*chat|facebook.*post.*chat|posting.*chat|this chatgpt conversation)/i.test(q))add('open_site','site','sky_posting_chat');
- else if(/\\b(chatgpt|chat gpt)\\b/.test(q))add('open_site','site','chatgpt');
- if(/\\b(facebook|fb)\\b/.test(q))add('open_site','site','facebook');
- if(/\\b(content tracker|content operations tracker)\\b/.test(q))add('open_site','site','content_tracker');
- if(/\\byoutube\\b/.test(q))add('open_site','site','youtube');
- if(/\\b(google)\\b/.test(q))add('open_site','site','google');
+ if(/\b(edge|microsoft edge)\b/.test(q))add('launch_app','app','edge');
+ if(/\b(chrome|google chrome)\b/.test(q))add('launch_app','app','chrome');
+ if(/\b(spotify)\b/.test(q))add('launch_app','app','spotify');
+ if(/\b(notepad)\b/.test(q))add('launch_app','app','notepad');
+ if(/\b(calculator|calc)\b/.test(q))add('launch_app','app','calculator');
+ if(/\b(file explorer|explorer)\b/.test(q))add('launch_app','app','explorer');
+ if(/\b(vs code|visual studio code)\b/.test(q))add('launch_app','app','vscode');
+ if(/(content tracking\s*:\s*posting|facebook post workspace|skytrufiber posting chat|sky.*posting.*chat|facebook.*post.*chat|posting.*chat|this chatgpt conversation)/i.test(q))add('open_site','site','sky_posting_chat');
+ else if(/\b(chatgpt|chat gpt)\b/.test(q))add('open_site','site','chatgpt');
+ if(/\b(facebook|fb)\b/.test(q))add('open_site','site','facebook');
+ if(/\b(content tracker|content operations tracker)\b/.test(q))add('open_site','site','content_tracker');
+ if(/\byoutube\b/.test(q))add('open_site','site','youtube');
+ if(/\b(google)\b/.test(q))add('open_site','site','google');
  return commands;
 }
 const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I can research, report, and prepare changes while keeping sensitive operations behind your approval."}];
