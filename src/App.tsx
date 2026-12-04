@@ -299,7 +299,7 @@ export default function App(){
  const stickToLatest=useRef(true);
  const recognition=useRef<any>(null);
 
- const loadRemote=async()=>{ const loadAhbaReport=async()=>{
+
   if(!supabase)return [] as AhbaTallyReport[];
   setAhbaLoading(true);setAhbaNote('');
   try{
@@ -315,7 +315,7 @@ export default function App(){
    return [] as AhbaTallyReport[];
   }finally{setAhbaLoading(false);}
  };
-
+ const loadRemote=async()=>{
   if(!supabase)return;
   const {data:{session}}=await supabase.auth.getSession();if(!session)return;
   const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'list'}});
@@ -377,7 +377,7 @@ export default function App(){
   if(a.data)setActions(a.data as ActionRequest[]);
   if(m.data?.length)setMessages(m.data.reverse().map((x:any)=>({role:x.role,text:x.content})) as Message[]);
   await loadRemote();
- };  void loadAhbaReport();
+  void loadAhbaReport();
  };
  useEffect(()=>{
   const el=messagesContainer.current;if(!el)return;
