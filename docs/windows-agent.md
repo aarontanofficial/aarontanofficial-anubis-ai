@@ -17,15 +17,21 @@ The portable Windows agent connects your laptop to ANUBIS through an outbound HT
 
 The pairing code is not the long-term device credential. The agent stores the credential locally; it is never displayed in the browser or sent back to the PWA. If you lose the laptop or want to disconnect it, select **Revoke** beside that device in ANUBIS.
 
-## Double-clap voice activation (laptop browser)\n\n1. Open the ANUBIS PWA in Edge or Chrome on the Windows laptop itself.\n2. Find **Voice Activation → Double-clap trigger** in the dashboard and select **Enable**.\n3. Allow microphone access when the browser asks.\n4. Keep the PWA tab open. Two sharp claps within roughly 700 ms activate one-shot voice input.\n5. Disable the trigger from the same card when you do not want clap detection.\n\nThe browser analyzes microphone levels locally; audio is not uploaded for clap detection. This is a browser feature, not a Windows-wide hotword service: it will not work when the PWA is closed, when the laptop is asleep, or from the iPhone controlling the laptop remotely. Use the browser's site-permission controls to revoke microphone access at any time.\n\n## Use from iPhone
+## Double-clap voice activation (laptop browser)\n\n1. Open the ANUBIS PWA in Edge or Chrome on the Windows laptop itself.\n2. Find **Voice Activation → Double-clap trigger** in the dashboard and select **Enable**.\n3. Allow microphone access when the browser asks.\n4. Keep the PWA tab open. Two sharp claps within roughly 700 ms activate one-shot voice input.\n5. Disable the trigger from the same card when you do not want clap detection.\n\nThe browser analyzes microphone levels locally; audio is not uploaded for clap detection. This is a browser feature, not a Windows-wide hotword service: it will not work when the PWA is closed, when the laptop is asleep, or from the iPhone controlling the laptop remotely. Use the browser's site-permission controls to revoke microphone access at any time.\n\n## Voice commands from either device
 
-Open the ANUBIS PWA, go to **Settings → Remote Desktop**, or use the AI Assistant with commands such as:
+With ANUBIS signed in on your iPhone or Windows browser, use the microphone / Talk to ANUBIS control and say a command such as:
 
+- "Hoy, ANUBIS, open YouTube and search for Alam Ko Na by DENY."
+- "Open YouTube and search for [song, artist, or topic]."
+- "Search YouTube for [search terms]."
 - "Open Edge on my laptop."
 - "Open ChatGPT and Facebook."
-- "Check my Content Tracker."
 
-The assistant converts these recognized requests into allowlisted commands. The command history shows pending, running, completed or failed status. The laptop checks the queue approximately every ten seconds.
+For a YouTube search, ANUBIS extracts the search phrase and sends a structured, allowlisted YouTube command to the paired Windows agent. The agent opens Microsoft Edge directly to YouTube search results. Search text is URL-encoded; it is limited to 200 characters and is accepted only for YouTube. The agent does not click a video or start playback.
+
+The same voice workflow works from the iPhone PWA or from the ANUBIS PWA in a Windows browser. On iPhone, tap **Talk to ANUBIS** / the microphone, speak, and stop the recording when finished. On Windows, use the microphone control or supported speech input. The PWA itself does not control the other device: it sends the command through the signed-in ANUBIS account to the paired Windows agent.
+
+The command history shows pending, running, completed or failed status. The laptop checks the queue approximately every ten seconds. The laptop must be awake, online, and running ANUBIS-Agent.exe.
 
 ## Requirements and limitations
 
