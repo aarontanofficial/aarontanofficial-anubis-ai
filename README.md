@@ -11,6 +11,18 @@ ANUBIS is a Groq-powered personal AI operator with a responsive multi-view web/P
 - Database: Supabase project; owner-scoped RLS on workspace records
 - Autonomy: balanced — research, reports, drafts and reminders are supported; sensitive changes require explicit confirmation.
 
+## Portable Windows desktop app
+
+ANUBIS Desktop is a no-install Windows x64 executable built with Electron. It opens the same authenticated ANUBIS workspace in a dedicated desktop window, applies a widescreen command-centre layout, and keeps the existing animated Three.js guardian and voice interface. The PWA remains available separately on iPhone and in browsers.
+
+- Download the latest ANUBIS portable executable from the **ANUBIS Windows Desktop** GitHub Actions workflow artifacts.
+- Run the executable directly; it does not install system-wide or require administrator rights.
+- The desktop shell loads the live GitHub Pages application, so internet access is required for sign-in, Groq, Supabase, GitHub intelligence and cloud-backed features. This first desktop release is not an offline AI runtime.
+- The desktop app registers the anubis://auth/callback protocol so a magic link opened from your email client can return to the running desktop app. Add this exact URL to Supabase Dashboard → Authentication → URL Configuration → Redirect URLs before using desktop magic-link sign-in.
+- Microphone permission is requested by Chromium when voice features are used. Camera access and arbitrary operating-system command execution are not granted by the desktop shell.
+
+Build from Windows or GitHub Actions with npm install, npm run build, and npx electron-builder --win portable --x64. The generated executable is written to release/.
+
 ## Current capabilities
 
 1. **Multi-view dashboard:** Overview, AI Assistant, Projects, Reports, Tasks & Reminders, Action Center, and Settings. Desktop uses a sidebar; mobile uses bottom navigation.
