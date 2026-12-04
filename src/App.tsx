@@ -117,16 +117,17 @@ function MeetingAssistant(){
  const [note,setNote]=useState('Ready · select your Google Meet tab to begin');
  const [busy,setBusy]=useState(false);
  const recorder=useRef<MediaRecorder|null>(null);
+ const activeStream=useRef<MediaStream|null>(null);
  const chunks=useRef<Blob[]>([]);
  const timer=useRef<number|undefined>(undefined);
- useEffect(()=>()=>{if(timer.current)window.clearInterval(timer.current);stream?.getTracks().forEach(t=>t.stop());},[stream]);
+ useEffect(()=>()=>{if(timer.current)window.clearInterval(timer.current);activeStream.current?.getTracks().forEach(t=>t.stop());},[]);
  const start=async()=>{
   try{
    if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Tab audio capture is not supported in this browser.');
    const display=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
    const audio=display.getAudioTracks();
    if(!audio.length){display.getTracks().forEach(t=>t.stop());throw new Error('No tab audio was shared. Select the Google Meet tab and enable “Share tab audio” in the browser picker.');}
-   const audioStream=new MediaStream(audio);
+   activeStream.current=display;const audioStream=new MediaStream(audio);
    const mr=new MediaRecorder(audioStream,{mimeType:MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm'});
    chunks.current=[];mr.ondataavailable=e=>{if(e.data.size)chunks.current.push(e.data);};
    mr.onstop=()=>{const blob=new Blob(chunks.current,{type:mr.mimeType||'audio/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ANUBIS-Meeting-Audio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.webm';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);setNote('Audio saved to your Downloads folder. Paste a transcript below for ANUBIS to create minutes.');};
@@ -135,7 +136,7 @@ function MeetingAssistant(){
    display.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(mr.state!=='inactive')mr.stop();setRecording(false);if(timer.current)window.clearInterval(timer.current);}));
   }catch(e){setNote(e instanceof Error?e.message:'Could not start tab audio capture.');}
  };
- const stop=()=>{if(recorder.current&&recorder.current.state!=='inactive')recorder.current.stop();stream?.getTracks().forEach(t=>t.stop());setStream(null);setRecording(false);if(timer.current)window.clearInterval(timer.current);};
+ const stop=()=>{if(recorder.current&&recorder.current.state!=='inactive')recorder.current.stop();activeStream.current?.getTracks().forEach(t=>t.stop());activeStream.current=null;setStream(null);setRecording(false);if(timer.current)window.clearInterval(timer.current);};
  const makeMinutes=async()=>{
   if(!transcript.trim()||busy)return;setBusy(true);setSummary('');
   try{
