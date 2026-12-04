@@ -31,6 +31,24 @@ function parseRemoteCommands(text:string){
 }
 const starter:Message[]=[{role:'assistant',text:"Good day. I'm ANUBIS, your personal AI operator. Groq is online. Discover your GitHub repositories or ask me to inspect a project. I can research, report, and prepare changes while keeping sensitive operations behind your approval."}];
 
+function renderInline(text:string){
+ const parts=text.split(/(\*\*.*?\*\*)/g);
+ return parts.map((part,i)=>part.startsWith('**')&&part.endsWith('**')?<strong key={i}>{part.slice(2,-2)}</strong>:part);
+}
+function MessageContent({text}:{text:string}){
+ const lines=text.replace(/\r/g,'').split('\n');
+ const blocks:any[]=[];let paragraph:string[]=[];let items:string[]=[];let listType:'ul'|'ol'|null=null;
+ const flushParagraph=()=>{if(paragraph.length){blocks.push(<p key={'p'+blocks.length}>{paragraph.map((line,i)=><span key={i}>{i>0&&<br/>}{renderInline(line)}</span>)}</p>);paragraph=[];}};
+ const flushList=()=>{if(items.length&&listType){const Tag=listType==='ol'?'ol':'ul';blocks.push(<Tag key={'l'+blocks.length}>{items.map((item,i)=><li key={i}>{renderInline(item)}</li>)}</Tag>);}items=[];listType=null;};
+ for(const raw of lines){const line=raw.trim();if(!line||/^[-*_]{3,}$/.test(line)){flushParagraph();flushList();continue;}
+  const bullet=line.match(/^[-*•–]\s+(.+)$/);const numbered=line.match(/^\d+[.)]\s+(.+)$/);
+  if(bullet||numbered){flushParagraph();const nextType=numbered?'ol':'ul';if(listType&&listType!==nextType)flushList();listType=nextType;items.push((bullet||numbered)![1]);continue;}
+  flushList();const heading=line.match(/^#{1,3}\s+(.+)$/);if(heading){flushParagraph();blocks.push(<h4 key={'h'+blocks.length}>{renderInline(heading[1])}</h4>);}else paragraph.push(line);
+ }
+ flushParagraph();flushList();return <div className="message-content">{blocks}</div>;
+}
+
+
 
 function AnubisHologram({onActivate,speaking=false,listening=false,thinking=false,compact=false}:{onActivate:()=>void;speaking?:boolean;listening?:boolean;thinking?:boolean;compact?:boolean}){
  const mount=useRef<HTMLDivElement>(null);
@@ -247,7 +265,8 @@ export default function App(){
  const clapFrame=useRef<number>(0);
  const clapLast=useRef(0);
  const clapCooldown=useRef(0);
- const bottom=useRef<HTMLDivElement>(null);
+ const messagesContainer=useRef<HTMLDivElement>(null);
+ const stickToLatest=useRef(true);
  const recognition=useRef<any>(null);
 
  const loadRemote=async()=>{
@@ -313,7 +332,11 @@ export default function App(){
   if(m.data?.length)setMessages(m.data.reverse().map((x:any)=>({role:x.role,text:x.content})) as Message[]);
   await loadRemote();
  };
- useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'});},[messages]);
+ useEffect(()=>{
+  const el=messagesContainer.current;if(!el)return;
+  const distance=el.scrollHeight-el.scrollTop-el.clientHeight;
+  if(activePanel==='chat'||stickToLatest.current||distance<120){el.scrollTo({top:el.scrollHeight,behavior:'smooth'});stickToLatest.current=true;}
+ },[messages,activePanel]);
  useEffect(()=>{
   if(!supabase)return;
   supabase.auth.getSession().then(({data})=>{setAuthUser(data.session?.user??null);if(data.session)loadWorkspace();else setStatus('Signed out');});
@@ -636,7 +659,7 @@ export default function App(){
  <button className="overview-tile" onClick={()=>setActivePanel('projects')}><span className="tile-icon"><Github size={19}/></span><b>Manage projects</b><small>{projects.length} registered repositories in your workspace.</small><span className="tile-link">View projects <ArrowUp size={13}/></span></button>
  <button className="overview-tile" onClick={()=>setActivePanel('tasks')}><span className="tile-icon"><CalendarClock size={19}/></span><b>Tasks & reminders</b><small>{reminders.length} active reminders currently saved.</small><span className="tile-link">View reminders <ArrowUp size={13}/></span></button>
  <button className="overview-tile" onClick={()=>setActivePanel('actions')}><span className="tile-icon"><ShieldCheck size={19}/></span><b>Action center</b><small>Review requests and approval status.</small><span className="tile-link">Review actions <ArrowUp size={13}/></span></button>
- </section><section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Ask anything · Chat, voice and remote PC commands</small></div><button className="voice-mode-btn" onClick={()=>{setVoiceOpen(true);startVoice();}}><Mic size={14}/> Talk to ANUBIS</button></div><div className="messages">{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><p>{m.text}</p></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}<div ref={bottom}/></div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Workspace data is account-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
+ </section><section className="workspace"><div className="chatpanel"><div className="panelhead"><div><div className="paneltitle"><span className="agenticon"><Sparkles size={17}/></span> ANUBIS CONVERSATION</div><small>Ask anything · Chat, voice and remote PC commands</small></div><button className="voice-mode-btn" onClick={()=>{setVoiceOpen(true);startVoice();}}><Mic size={14}/> Talk to ANUBIS</button></div><div className="messages" ref={messagesContainer} onScroll={e=>{const el=e.currentTarget;stickToLatest.current=el.scrollHeight-el.scrollTop-el.clientHeight<100;}}>{messages.map((m,i)=><div className={'message '+m.role} key={i}><div className="msgavatar">{m.role==='assistant'?<AudioLines size={16}/>: 'A'}</div><div className="bubble"><small>{m.role==='assistant'?'ANUBIS':'YOU'}</small><MessageContent text={m.text}/></div></div>)}{busy&&<div className="thinking"><span/><span/><span/> ANUBIS is thinking</div>}</div><div className="composer"><textarea value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}} placeholder="Ask ANUBIS anything…" rows={2}/><div className="composerfoot"><span><LockKeyhole size={12}/> Workspace data is account-scoped</span><div><button className={'micbtn '+(listening?'recording':'')} onClick={()=>listening?recognition.current?.stop():startVoice()} title="Voice input">{listening?<MicOff size={17}/>:<Mic size={17}/>}</button><button className="sendbtn" onClick={()=>send()} disabled={!input.trim()||busy}><ArrowUp size={18}/></button></div></div></div></div>
  <div className="rightcol">
  <div className="card" id="projects-card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Discover repositories automatically or add one manually. Discovery uses your server-side GitHub token.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button><button className="wideaction discoveraction" onClick={discoverRepositories} disabled={discovering}><RefreshCw size={14}/>{discovering?'Discovering repositories…':'Discover all GitHub repositories'}</button>{discoveryNote&&<small className="formnote">{discoveryNote}</small>}{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div>{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}</div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered</small>}</div>
  <div className="card" id="passkey-card"><div className="cardhead"><b>PASSKEY & FACE ID</b><Fingerprint size={16}/></div><p className="hint">Register a device passkey for passwordless sign-in. On iPhone, iOS may verify with Face ID, Touch ID or the device passcode. Your biometric data stays with Apple and is never sent to ANUBIS.</p><div className="projectitem"><div><b>{authUser?.email||'Signed-in account'}</b><small>{authUser?'Passkey registration available for this verified account.':'Sign in first to register a passkey.'}</small></div></div><button className="wideaction" onClick={registerPasskey} disabled={!authUser||passkeyBusy}><Fingerprint size={14}/>{passkeyBusy?'Waiting for device verification…':'Register this device passkey'}</button>{passkeyNote&&<small className="formnote">{passkeyNote}</small>}<small className="hint">Passkey sign-in is experimental in Supabase and requires the relying-party domain and origin to be enabled in Authentication settings.</small></div><div className="card" id="remote-card"><div className="cardhead"><b>REMOTE DESKTOP CONTROL</b><Radio size={16}/></div>
