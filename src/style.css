@@ -288,3 +288,14 @@ button,a,.card,.overview-tile,.nav,.quick,.iconbtn,.micbtn{transition-duration:.
 .meeting-summary pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#29485b;font:inherit;font-size:12px;line-height:1.75}.meeting-summary .wideaction{margin-top:10px}
 .meeting-limit{padding:13px 15px;border-left:3px solid #8bb8cb;background:#edf5f8;color:#567184;font-size:10px;line-height:1.65}
 @media(max-width:760px){.meeting-grid{grid-template-columns:1fr}.meeting-banner{flex-direction:column}.meeting-clock{font-size:46px}}
+
+
+/* Chat history and readable model formatting */
+.page-chat .messages{scroll-behavior:smooth;overscroll-behavior:contain;scrollbar-gutter:stable}
+.message-content{min-width:0;overflow-wrap:anywhere}
+.message-content p{margin:7px 0;color:inherit;font-size:inherit;line-height:inherit;white-space:normal}
+.message-content ul,.message-content ol{margin:9px 0 10px;padding-left:22px;color:inherit}
+.message-content li{padding:2px 0 3px 2px;line-height:1.75}
+.message-content li::marker{color:#4b91b2}
+.message-content h4{margin:12px 0 5px;color:inherit;font-size:1em;font-weight:700}
+.message-content strong{font-weight:700;color:inherit}
