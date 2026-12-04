@@ -300,6 +300,7 @@ export default function App(){
  const recognition=useRef<any>(null);
 
 
+ const loadAhbaReport=async()=>{
   if(!supabase)return [] as AhbaTallyReport[];
   setAhbaLoading(true);setAhbaNote('');
   try{
