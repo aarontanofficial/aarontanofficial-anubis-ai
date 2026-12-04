@@ -495,8 +495,9 @@ export default function App(){
  };
  const startVoice=()=>{
   if(!window.isSecureContext){setVoiceTranscript('Voice features require HTTPS. Open the secure ANUBIS website.');setVoiceOpen(true);return;}
+  const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
   const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
-  if(!SR){setVoiceOpen(true);void startVoiceRecording();return;}
+  if(isIOS||!SR){setVoiceOpen(true);void startVoiceRecording();return;}
   try{
    const r=new SR();recognition.current=r;r.lang='en-GB';r.interimResults=false;r.continuous=false;
    r.onresult=(e:any)=>{
