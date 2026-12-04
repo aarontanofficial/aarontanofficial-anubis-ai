@@ -122,8 +122,9 @@ export default function App(){
  const [autonomy]=useState('Balanced');
  const [status,setStatus]=useState(isConfigured?'Checking workspace…':'Setup required');
  const [email,setEmail]=useState('');
- const [emailCode,setEmailCode]=useState('');
- const [otpSent,setOtpSent]=useState(false);
+ const [magicLinkSent,setMagicLinkSent]=useState(false);
+ const [magicLinkCallback,setMagicLinkCallback]=useState(()=>/access_token=/.test(window.location.hash));
+ const [magicLinkPasskeyReady,setMagicLinkPasskeyReady]=useState(false);
  const [authUser,setAuthUser]=useState<any>(null);
  const [authBusy,setAuthBusy]=useState(false);
  const [authNote,setAuthNote]=useState('');
@@ -243,25 +244,16 @@ export default function App(){
   const remoteTimer=window.setInterval(()=>{void loadRemote();},7000);
   return ()=>{data.subscription.unsubscribe();window.clearInterval(remoteTimer);};
  },[]);
- const sendEmailCode=async()=>{
-  if(!supabase||!email.trim())return;
+ const sendMagicLink=async()=>{
+  if(!supabase||!email.trim()||authBusy)return;
   setAuthBusy(true);setAuthNote('');
   try{
-   const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:true}});
+   const redirectTo=new URL(import.meta.env.BASE_URL,window.location.origin).toString();
+   const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:true,emailRedirectTo:redirectTo}});
    if(error)throw error;
-   setOtpSent(true);
-   setAuthNote('Verification code sent. Open your email, copy the code, and enter it here without leaving ANUBIS.');
-  }catch(e){setAuthNote(e instanceof Error?e.message:'Could not send the verification code.');}
-  finally{setAuthBusy(false);}
- };
- const verifyEmailCode=async()=>{
-  if(!supabase||!email.trim()||!emailCode.trim())return;
-  setAuthBusy(true);setAuthNote('');
-  try{
-   const {error}=await supabase.auth.verifyOtp({email:email.trim(),token:emailCode.trim(),type:'email'});
-   if(error)throw error;
-   setAuthNote('Email verified. Opening your ANUBIS workspace…');
-  }catch(e){setAuthNote(e instanceof Error?e.message:'The code could not be verified. Request a new code and try again.');}
+   setMagicLinkSent(true);
+   setAuthNote('Magic link sent. Open it from your email. If iPhone opens Safari, complete confirmation there, register Face ID, then return to the ANUBIS Home Screen app and use Face ID to sign in.');
+  }catch(e){setAuthNote(e instanceof Error?e.message:'Could not send the magic link.');}
   finally{setAuthBusy(false);}
  };
  const signInWithPasskey=async()=>{
@@ -280,7 +272,8 @@ export default function App(){
   try{
    const {data,error}=await supabase.auth.registerPasskey();
    if(error)throw error;
-   setPasskeyNote('Passkey registered successfully on this device. You can now use Face ID or your device passcode to sign in.');
+   setPasskeyNote('Passkey registered successfully. Return to the ANUBIS Home Screen app and tap Sign in with Passkey / Face ID. Your iPhone will unlock the passkey with Face ID or its device passcode.');
+   if(magicLinkCallback)setMagicLinkPasskeyReady(true);
   }catch(e){setPasskeyNote(e instanceof Error?e.message:'Could not register a passkey. Check that Passkeys are enabled in Supabase and retry.');}
   finally{setPasskeyBusy(false);}
  };
@@ -516,7 +509,7 @@ export default function App(){
   finally{setActionBusy(false);}
  };
  const requestReport=()=>send('Prepare a current report across all my registered projects. Include project status, recent GitHub activity where connected, open issues, reminders and any access limitations.');
- return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Welcome back to <em>ANUBIS</em></h2><p>Use your device passkey for a quick, phishing-resistant sign-in, or verify your email with a one-time code.</p><button className="authpasskey" onClick={signInWithPasskey} disabled={passkeyBusy}>{passkeyBusy?'Waiting for Face ID…':<><Fingerprint size={19}/> Sign in with Passkey / Face ID</>}</button><div className="authdivider"><span>OR CONTINUE WITH EMAIL</span></div><input type="email" value={email} onChange={e=>{setEmail(e.target.value);setOtpSent(false);setEmailCode('');}} placeholder="you@example.com" autoComplete="email"/>{!otpSent?<button className="authsubmit" onClick={sendEmailCode} disabled={authBusy||!email.trim()}>{authBusy?'Sending code…':'Send verification code'}</button>:<><input className="authcode" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={emailCode} onChange={e=>setEmailCode(e.target.value.replace(/\s/g,''))} placeholder="Enter email code"/><button className="authsubmit" onClick={verifyEmailCode} disabled={authBusy||!emailCode.trim()}>{authBusy?'Verifying…':'Verify and sign in'}</button><button className="authresend" onClick={sendEmailCode} disabled={authBusy}>Resend code</button></>}{authNote&&<small className="authnote">{authNote}</small>}<small className="authfoot">Passkeys use Face ID, Touch ID or your device passcode. Your biometric data never leaves your device.</small></div></div>}
+ return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Welcome back to <em>ANUBIS</em></h2><p>Sign in with Face ID if you have already registered a passkey. Otherwise, use your email magic link to get started.</p><button className="authpasskey" onClick={signInWithPasskey} disabled={passkeyBusy}>{passkeyBusy?'Waiting for Face ID…':<><Fingerprint size={19}/> Sign in with Passkey / Face ID</>}</button><div className="authdivider"><span>OR USE EMAIL MAGIC LINK</span></div><input type="email" value={email} onChange={e=>{setEmail(e.target.value);setMagicLinkSent(false);}} placeholder="you@example.com" autoComplete="email"/><button className="authsubmit" onClick={sendMagicLink} disabled={authBusy||!email.trim()}>{authBusy?'Sending link…':magicLinkSent?'Send another magic link':'Send magic link'}</button>{authNote&&<small className="authnote">{authNote}</small>}<small className="authfoot">First sign in with the email link, then register a passkey. Face ID stays on your iPhone; ANUBIS never receives your biometric data.</small></div></div>}{authUser&&magicLinkCallback&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><Fingerprint size={24}/></div><div className="eyebrow">EMAIL CONFIRMED</div><h2>Welcome to <em>ANUBIS</em></h2>{!magicLinkPasskeyReady?<><p>Your email link was confirmed in this browser. Register your iPhone passkey here, then return to the ANUBIS icon on your Home Screen and sign in with Face ID.</p><button className="authsubmit" onClick={registerPasskey} disabled={passkeyBusy}>{passkeyBusy?'Waiting for Face ID…':'Enable Face ID on this iPhone'}</button>{passkeyNote&&<small className="authnote">{passkeyNote}</small>}</>:<><p>Your passkey is registered. Now close this Safari tab, open ANUBIS from your iPhone Home Screen, and tap Sign in with Passkey / Face ID.</p><button className="authsubmit" onClick={()=>setMagicLinkCallback(false)}>Done</button></>}</div></div>}
  {voiceOpen&&<div className="voiceveil"><div className="voice-screen"><button className="voice-close" onClick={()=>{recognition.current?.stop();window.speechSynthesis.cancel();setListening(false);setSpeaking(false);setVoiceOpen(false);}}>×</button><div className="eyebrow">ANUBIS · VOICE INTERFACE</div><AnubisHologram compact speaking={speaking} listening={listening} thinking={busy} onActivate={()=>listening?recognition.current?.stop():startVoice()}/><h2>{listening?'I’m listening':busy?'Thinking through your request':'Ready when you are'}</h2><p className="voice-state">{listening?'Speak naturally. I’m listening to your command.':busy?'ANUBIS is processing your request…':'Tap the orb to start speaking'}</p>{voiceTranscript&&<div className="voice-transcript"><small>YOU SAID</small><p>{voiceTranscript}</p></div>}{messages.filter(m=>m.role==='assistant').slice(-1).map((m,i)=><div className="voice-response" key={i}><small>ANUBIS</small><p>{m.text}</p></div>)}<button className="voice-start" onClick={()=>listening?recognition.current?.stop():startVoice()} disabled={busy}>{listening?<><MicOff size={17}/> Stop listening</>:<><Mic size={17}/> {voiceTranscript?'Speak again':'Start talking'}</>}</button><small className="voice-privacy">Microphone is used only after you tap to speak. You can always use text chat.</small></div></div>}
  <div className="shell"><div className={"sidebar-scrim "+(sidebarOpen?"visible":"")} onClick={()=>setSidebarOpen(false)} /><aside className={"sidebar "+(sidebarOpen?"sidebar-open":"")}><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
  <div className="navlabel">WORKSPACE</div>
