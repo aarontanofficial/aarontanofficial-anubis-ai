@@ -301,7 +301,7 @@ export default function App(){
 
 
  const loadAhbaReport=async()=>{
-  if(!supabase)return [] as AhbaTallyReport[];
+  if(!supabase)return null;
   setAhbaLoading(true);setAhbaNote('');
   try{
    const {data,error}=await supabase.functions.invoke('ahba-tally-report',{body:{}});
@@ -313,7 +313,7 @@ export default function App(){
   }catch(e){
    const message=e instanceof Error?e.message:'Could not load the AHBA report.';
    setAhbaNote(message);
-   return [] as AhbaTallyReport[];
+   return null;
   }finally{setAhbaLoading(false);}
  };
  const loadRemote=async()=>{
@@ -476,9 +476,11 @@ export default function App(){
   try{
    const remoteIntents=parseRemoteCommands(q);   if(/\b(?:check|show|report|status|summari[sz]e)\b.*\b(?:ahba|installation tally|tally)\b/i.test(q)){
     const reports=await loadAhbaReport();
-    const latest=reports[0];
-    const reply=!latest
-     ?('I could not retrieve an AHBA tally report yet. '+(ahbaNote||'The first scheduled report is generated at 6:00 PM Manila time.'))
+    const latest=reports?.[0];
+    const reply=reports===null
+     ?'I could not retrieve the AHBA report. The report connection may need its Workspace service key configured in Supabase.'
+     :!latest
+      ?'The AHBA report connection is ready, but the first daily report has not been generated yet. The first scheduled check is at 6:00 PM Manila time.'
      :('AHBA Installation Tally report for '+latest.report_date+': '+(latest.leonardo_updated?'Leonardo updated the tally today.':'No qualifying update by Leonardo was detected today.')+' Imported work-order rows: '+latest.imported_rows+'. Manual corrections: '+latest.manual_corrections+'. '+(latest.last_activity_at?'Latest activity: '+new Date(latest.last_activity_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' by '+(latest.last_activity_by||'unknown account')+'.':'No tally activity was recorded today.')+' Checked at '+new Date(latest.checked_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+'.');
     setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
    }
