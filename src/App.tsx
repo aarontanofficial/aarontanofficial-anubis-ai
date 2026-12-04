@@ -253,7 +253,7 @@ export default function App(){
  const [reminderNote,setReminderNote]=useState('');
  const [activePanel,setActivePanel]=useState('overview');
  const [sidebarOpen,setSidebarOpen]=useState(false);
- const [clapEnabled,setClapEnabled]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-clap-enabled')==='true');
+ const [clapEnabled,setClapEnabled]=useState(()=>!(/iPhone|iPad|iPod/i.test(navigator.userAgent))&&localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-clap-enabled')==='true');
  const [wakeEnabled,setWakeEnabled]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-wake-enabled')==='true');
  const [continuousVoice,setContinuousVoice]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-continuous-voice')==='true');
  const [browserStatus,setBrowserStatus]=useState('Checking browser capabilities…');
@@ -628,6 +628,8 @@ export default function App(){
  useEffect(()=>{
   if(!clapEnabled||wakeEnabled||voiceOpen||listening||speaking||busy)return;
   let stopped=false;
+  const pauseWhenHidden=()=>{if(document.hidden){setClapEnabled(false);localStorage.setItem('anubis-clap-enabled','false');setClapNote('Paused because the app left the foreground · tap Enable when you return');}};
+  document.addEventListener('visibilitychange',pauseWhenHidden);
   const run=async()=>{
    try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone access is unavailable in this browser.');
@@ -665,7 +667,7 @@ export default function App(){
   };
   const clapFirst={current:0};
   void run();
-  return ()=>{stopped=true;cancelAnimationFrame(clapFrame.current);clapStream.current?.getTracks().forEach(t=>t.stop());clapStream.current=null;void clapAudio.current?.close();clapAudio.current=null;};
+  return ()=>{stopped=true;document.removeEventListener('visibilitychange',pauseWhenHidden);cancelAnimationFrame(clapFrame.current);clapStream.current?.getTracks().forEach(t=>t.stop());clapStream.current=null;void clapAudio.current?.close();clapAudio.current=null;};
  },[clapEnabled,wakeEnabled,voiceOpen,listening,speaking,busy]);
 
  const addActionRequest=async()=>{
