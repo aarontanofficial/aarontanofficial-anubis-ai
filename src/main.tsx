@@ -1,2 +1,3 @@
-import React from 'react'; import ReactDOM from 'react-dom/client'; import App from './App'; import './style.css';
+import React from 'react'; import ReactDOM from 'react-dom/client'; import App from './App'; import './style.css'; import './desktop.css';
+const desktopMode = new URLSearchParams(window.location.search).get('desktop') === '1' || (window as Window & {anubisDesktop?:{isDesktop?:boolean}}).anubisDesktop?.isDesktop === true; if (desktopMode) document.documentElement.classList.add('anubis-desktop-app');
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => undefined); }); } ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
