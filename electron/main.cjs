@@ -67,18 +67,42 @@ function locatePocketTts() {
   }
   return null;
 }
+let pocketTtsStartPromise = null;
+async function waitForPocketTts(timeoutMs = 45000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (await pocketTtsReachable(700)) return true;
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  return pocketTtsReachable(700);
+}
 async function startPocketTts() {
-  if (process.platform !== 'win32') return;
-  if (await pocketTtsReachable()) { console.info('[ANUBIS Pocket TTS] Existing server detected.'); return; }
-  const executable = locatePocketTts();
-  if (!executable) { console.warn('[ANUBIS Pocket TTS] pocket-tts.exe not found. Set POCKET_TTS_EXE or place it under Documents/ANUBIS-Voice/pocket-tts-*/.'); return; }
-  try {
-    pocketTtsProcess = spawn(executable, ['serve', '--default-voice', 'paul'], { cwd: path.dirname(executable), windowsHide: true, detached: false, stdio: 'ignore' });
-    pocketTtsManaged = true;
-    pocketTtsProcess.once('error', error => { console.error('[ANUBIS Pocket TTS] Startup error:', error.message); pocketTtsProcess = null; pocketTtsManaged = false; });
-    pocketTtsProcess.once('exit', (code, signal) => { console.info('[ANUBIS Pocket TTS] Stopped:', code, signal); pocketTtsProcess = null; pocketTtsManaged = false; });
-    console.info('[ANUBIS Pocket TTS] Starting:', executable);
-  } catch (error) { console.error('[ANUBIS Pocket TTS] Startup failed:', error.message); pocketTtsProcess = null; pocketTtsManaged = false; }
+  if (process.platform !== 'win32') return false;
+  if (pocketTtsStartPromise) return pocketTtsStartPromise;
+  pocketTtsStartPromise = (async () => {
+    if (await pocketTtsReachable()) { console.info('[ANUBIS Pocket TTS] Existing server detected.'); return true; }
+    const executable = locatePocketTts();
+    if (!executable) {
+      console.warn('[ANUBIS Pocket TTS] pocket-tts.exe not found. Set POCKET_TTS_EXE or place it under Documents/ANUBIS-Voice/pocket-tts-*/.');
+      return false;
+    }
+    try {
+      pocketTtsProcess = spawn(executable, ['serve', '--default-voice', 'paul'], { cwd: path.dirname(executable), windowsHide: true, detached: false, stdio: 'ignore' });
+      pocketTtsManaged = true;
+      pocketTtsProcess.once('error', error => { console.error('[ANUBIS Pocket TTS] Startup error:', error.message); pocketTtsProcess = null; pocketTtsManaged = false; });
+      pocketTtsProcess.once('exit', (code, signal) => { console.info('[ANUBIS Pocket TTS] Stopped:', code, signal); pocketTtsProcess = null; pocketTtsManaged = false; });
+      console.info('[ANUBIS Pocket TTS] Starting:', executable);
+      const ready = await waitForPocketTts(45000);
+      if (!ready) console.error('[ANUBIS Pocket TTS] Server did not become ready within 45 seconds.');
+      return ready;
+    } catch (error) {
+      console.error('[ANUBIS Pocket TTS] Startup failed:', error.message);
+      pocketTtsProcess = null; pocketTtsManaged = false;
+      return false;
+    }
+  })();
+  try { return await pocketTtsStartPromise; }
+  finally { pocketTtsStartPromise = null; }
 }
 function stopManagedPocketTts() {
   if (pocketTtsManaged && pocketTtsProcess && !pocketTtsProcess.killed) { try { pocketTtsProcess.kill(); } catch (error) { console.warn('[ANUBIS Pocket TTS] Shutdown error:', error.message); } }
@@ -205,6 +229,10 @@ if (!hasSingleInstanceLock) {
     const voice = payload.voice === 'charles' ? 'charles' : 'paul';
     if (!text) throw new Error('Speech text is empty.');
     if (text.length > 8000) throw new Error('Local speech is limited to 8,000 characters per request.');
+    const ready = await startPocketTts();
+    if (!ready) {
+      throw new Error('Local Pocket TTS could not start. Check that pocket-tts.exe is in Documents\\ANUBIS-Voice\\pocket-tts-*\\ or set POCKET_TTS_EXE. ANUBIS has stayed in text-only mode; no paid or device-native fallback was used.');
+    }
     const form = new FormData();
     form.append('text', text);
     form.append('voice_url', voice);
@@ -212,7 +240,7 @@ if (!hasSingleInstanceLock) {
     try {
       response = await fetch('http://127.0.0.1:8000/tts', { method: 'POST', body: form, signal: AbortSignal.timeout(120000) });
     } catch {
-      throw new Error('Pocket TTS is not running. Start pocket-tts.exe serve --default-voice paul and try again.');
+      throw new Error('Pocket TTS stopped after startup. ANUBIS has stayed in text-only mode; no paid or device-native fallback was used.');
     }
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
