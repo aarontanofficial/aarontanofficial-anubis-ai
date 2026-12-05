@@ -76,12 +76,35 @@ function renderInline(text:string){
  const parts=text.split(/(\*\*.*?\*\*)/g);
  return parts.map((part,i)=>part.startsWith('**')&&part.endsWith('**')?<strong key={i}>{part.slice(2,-2)}</strong>:part);
 }
+function cleanSpeechText(value:string){
+ return value.replace(/\r/g,'').split('\n').map(line=>{
+  const t=line.trim();
+  if(!t)return '';
+  if(/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(t))return '';
+  if(t.includes('|')){
+   const cells=t.replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim()).filter(Boolean);
+   return cells.length?cells.join('. ')+'.':'';
+  }
+  return t.replace(/^#{1,6}\s*/,'').replace(/^[-*•–]\s+/,'').replace(/^\d+[.)]\s+/,'').replace(/\*\*(.*?)\*\*/g,'$1').replace(/[*_~`]/g,'').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ');
+ }).filter(Boolean).join('. ').replace(/\s+/g,' ').replace(/\.\s*\./g,'.').trim();
+}
 function MessageContent({text}:{text:string}){
  const lines=text.replace(/\r/g,'').split('\n');
  const blocks:any[]=[];let paragraph:string[]=[];let items:string[]=[];let listType:'ul'|'ol'|null=null;
  const flushParagraph=()=>{if(paragraph.length){blocks.push(<p key={'p'+blocks.length}>{paragraph.map((line,i)=><span key={i}>{i>0&&<br/>}{renderInline(line)}</span>)}</p>);paragraph=[];}};
  const flushList=()=>{if(items.length&&listType){const Tag=listType==='ol'?'ol':'ul';blocks.push(<Tag key={'l'+blocks.length}>{items.map((item,i)=><li key={i}>{renderInline(item)}</li>)}</Tag>);}items=[];listType=null;};
- for(const raw of lines){const line=raw.trim();if(!line||/^[-*_]{3,}$/.test(line)){flushParagraph();flushList();continue;}
+ const flushTable=(rows:string[][])=>{if(rows.length){blocks.push(<div className="message-table-wrap" key={'t'+blocks.length}><table className="message-table"><thead><tr>{rows[0].map((cell,i)=><th key={i}>{renderInline(cell)}</th>)}</tr></thead><tbody>{rows.slice(1).map((row,i)=><tr key={i}>{rows[0].map((_,j)=><td key={j}>{renderInline(row[j]||'—')}</td>)}</tr>)}</tbody></table></div>);}};
+ for(let i=0;i<lines.length;i++){const raw=lines[i],line=raw.trim();
+  if(line.includes('|')){
+   flushParagraph();flushList();const rows:string[][]=[];
+   while(i<lines.length&&lines[i].trim().includes('|')){
+    const cells=lines[i].trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim());
+    if(!/^:?-{3,}:?$/.test(cells[0]||''))rows.push(cells);
+    i++;
+   }
+   i--;flushTable(rows);continue;
+  }
+  if(!line||/^[-*_]{3,}$/.test(line)){flushParagraph();flushList();continue;}
   const bullet=line.match(/^[-*•–]\s+(.+)$/);const numbered=line.match(/^\d+[.)]\s+(.+)$/);
   if(bullet||numbered){flushParagraph();const nextType=numbered?'ol':'ul';if(listType&&listType!==nextType)flushList();listType=nextType;items.push((bullet||numbered)![1]);continue;}
   flushList();const heading=line.match(/^#{1,3}\s+(.+)$/);if(heading){flushParagraph();blocks.push(<h4 key={'h'+blocks.length}>{renderInline(heading[1])}</h4>);}else paragraph.push(line);
@@ -489,7 +512,9 @@ export default function App(){
  const speak=(text:string)=>{
   if(!voice||!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();setSpeaking(false);
-  const u=new SpeechSynthesisUtterance(text);
+  const spoken=cleanSpeechText(text);
+  if(!spoken)return;
+  const u=new SpeechSynthesisUtterance(spoken);
   const chosen=getButlerVoice(speechVoices);
   if(chosen)u.voice=chosen;
   u.lang='en-GB';u.rate=.9;u.pitch=.82;u.volume=1;
