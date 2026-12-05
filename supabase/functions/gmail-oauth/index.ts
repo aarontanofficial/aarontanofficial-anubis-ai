@@ -38,6 +38,7 @@ async function authenticatedUser(req: Request) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
+  if (req.method === "GET" && url.searchParams.has("error")) return redirect("denied");
   if (req.method === "GET" && url.searchParams.has("code")) {
     const code = url.searchParams.get("code")!;
     const state = url.searchParams.get("state") || "";
