@@ -649,7 +649,7 @@ export default function App(){
  };
  useEffect(()=>{
   if(!snapWakeEnabled||voiceOpen||busy||!authUser)return;
-  let cancelled=false,frame=0,firstSnapAt=0,lastSnapAt=0,noiseFloor=.012,previousRms=0;
+  let cancelled=false,frame=0,lastSnapAt=0,noiseFloor=.012,previousRms=0;
   let audioContext:AudioContext|null=null,stream:MediaStream|null=null;
   let analyser:AnalyserNode|null=null;
   const stop=()=>{
@@ -673,7 +673,7 @@ export default function App(){
     const source=audioContext.createMediaStreamSource(stream);
     analyser=audioContext.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=0;source.connect(analyser);
     const timeData=new Float32Array(analyser.fftSize),freqData=new Float32Array(analyser.frequencyBinCount);
-    setSnapWakeNote('Microphone active · listening locally for two sharp snaps');
+    setSnapWakeNote('Microphone active · listening for one finger snap');
     const detect=()=>{
      if(cancelled||!analyser||!audioContext)return;
      analyser.getFloatTimeDomainData(timeData);analyser.getFloatFrequencyData(freqData);
@@ -684,29 +684,20 @@ export default function App(){
      const binHz=audioContext.sampleRate/analyser.fftSize;
      for(let i=1;i<freqData.length;i++){
       const db=freqData[i];if(!Number.isFinite(db))continue;
-      const power=Math.pow(10,db/10);
-      total+=power;
+      const power=Math.pow(10,db/10);total+=power;
       const hz=i*binHz;if(hz>=1500&&hz<=11000)high+=power;
      }
      const highRatio=total?high/total:0;
      const now=performance.now();
      const transient=rms>Math.max(.009,noiseFloor*2.8)&&peak>Math.max(.055,rms*2.5)&&rms>previousRms*1.35&&highRatio>.24;
-     const snapLike=transient&&now-lastSnapAt>240;
      previousRms=rms;
-     if(!snapLike)noiseFloor=Math.max(.003,Math.min(.06,noiseFloor*.985+rms*.015));
-     if(snapLike){
-      lastSnapAt=now;
-      if(firstSnapAt&&now-firstSnapAt<=1700){
-       firstSnapAt=0;cancelled=true;stop();
-       setSnapWakeNote('Double snap detected · opening ANUBIS Talk');
-       setVoiceOpen(true);
-       window.setTimeout(()=>{void startVoiceRecording();},250);
-       return;
-      }
-      firstSnapAt=now;
-      setSnapWakeNote('First snap detected · snap once more within 1.7 seconds');
-     }else if(firstSnapAt&&now-firstSnapAt>1700){
-      firstSnapAt=0;setSnapWakeNote('Microphone active · listening locally for two sharp snaps');
+     if(!transient)noiseFloor=Math.max(.003,Math.min(.06,noiseFloor*.985+rms*.015));
+     if(transient&&now-lastSnapAt>1100){
+      lastSnapAt=now;cancelled=true;stop();
+      setSnapWakeNote('Finger snap detected · opening ANUBIS Talk');
+      setVoiceOpen(true);
+      window.setTimeout(()=>{void startVoiceRecording();},250);
+      return;
      }
      frame=requestAnimationFrame(detect);
     };
