@@ -1,6 +1,10 @@
 'use strict';
 const { app, BrowserWindow, shell, session, ipcMain } = require('electron');
 const http = require('node:http');
+const net = require('node:net');
+const fs = require('node:fs');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
 const path = require('node:path');
 const PROTOCOL = 'anubis';
 const DEFAULT_APP_URL = 'https://aarontanofficial.github.io/aarontanofficial-anubis-ai/';
@@ -34,6 +38,52 @@ const LOCAL_TTS_ORIGINS = new Set([
   'http://127.0.0.1:4173'
 ]);
 let localTtsServer = null;
+let pocketTtsProcess = null;
+let pocketTtsManaged = false;
+function pocketTtsReachable(timeout = 450) {
+  return new Promise(resolve => {
+    const socket = net.createConnection({ host: '127.0.0.1', port: 8000 });
+    const finish = value => { socket.destroy(); resolve(value); };
+    socket.setTimeout(timeout);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+function locatePocketTts() {
+  const explicit = process.env.POCKET_TTS_EXE;
+  const roots = [explicit, path.join(app.getPath('documents'), 'ANUBIS-Voice'), path.join(os.homedir(), 'Documents', 'ANUBIS-Voice'), path.join(app.getPath('userData'), 'voice')];
+  for (const candidate of roots) {
+    if (!candidate || !fs.existsSync(candidate)) continue;
+    if (fs.statSync(candidate).isFile()) return candidate;
+    if (!fs.statSync(candidate).isDirectory()) continue;
+    try {
+      for (const dir of fs.readdirSync(candidate, { withFileTypes: true })) {
+        if (!dir.isDirectory() || !dir.name.toLowerCase().startsWith('pocket-tts')) continue;
+        const exe = path.join(candidate, dir.name, 'pocket-tts.exe');
+        if (fs.existsSync(exe)) return exe;
+      }
+    } catch (error) { console.warn('[ANUBIS Pocket TTS] Folder scan failed:', error.message); }
+  }
+  return null;
+}
+async function startPocketTts() {
+  if (process.platform !== 'win32') return;
+  if (await pocketTtsReachable()) { console.info('[ANUBIS Pocket TTS] Existing server detected.'); return; }
+  const executable = locatePocketTts();
+  if (!executable) { console.warn('[ANUBIS Pocket TTS] pocket-tts.exe not found. Set POCKET_TTS_EXE or place it under Documents/ANUBIS-Voice/pocket-tts-*/.'); return; }
+  try {
+    pocketTtsProcess = spawn(executable, ['serve', '--default-voice', 'paul'], { cwd: path.dirname(executable), windowsHide: true, detached: false, stdio: 'ignore' });
+    pocketTtsManaged = true;
+    pocketTtsProcess.once('error', error => { console.error('[ANUBIS Pocket TTS] Startup error:', error.message); pocketTtsProcess = null; pocketTtsManaged = false; });
+    pocketTtsProcess.once('exit', (code, signal) => { console.info('[ANUBIS Pocket TTS] Stopped:', code, signal); pocketTtsProcess = null; pocketTtsManaged = false; });
+    console.info('[ANUBIS Pocket TTS] Starting:', executable);
+  } catch (error) { console.error('[ANUBIS Pocket TTS] Startup failed:', error.message); pocketTtsProcess = null; pocketTtsManaged = false; }
+}
+function stopManagedPocketTts() {
+  if (pocketTtsManaged && pocketTtsProcess && !pocketTtsProcess.killed) { try { pocketTtsProcess.kill(); } catch (error) { console.warn('[ANUBIS Pocket TTS] Shutdown error:', error.message); } }
+  pocketTtsProcess = null; pocketTtsManaged = false;
+}
 function startLocalTtsCompanion() {
   if (localTtsServer) return;
   localTtsServer = http.createServer(async (req, res) => {
@@ -55,8 +105,9 @@ function startLocalTtsCompanion() {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     if (req.method === 'GET' && req.url === '/health') {
+      const reachable = await pocketTtsReachable();
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, service: 'anubis-local-tts', engine: 'Pocket TTS', voices: ['paul', 'charles'] }));
+      res.end(JSON.stringify({ ok: true, service: 'anubis-local-tts', engine: 'Pocket TTS', engine_ready: reachable, managed_by_desktop: pocketTtsManaged, voices: ['paul', 'charles'] }));
       return;
     }
     if (req.method !== 'POST' || req.url !== '/tts') {
@@ -207,6 +258,7 @@ if (!hasSingleInstanceLock) {
   }
   app.whenReady().then(() => {
     startLocalTtsCompanion();
+    void startPocketTts();
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
       let requesterOrigin = '';
       try { requesterOrigin = new URL(details.requestingUrl || webContents.getURL()).origin; }
@@ -225,6 +277,6 @@ if (!hasSingleInstanceLock) {
     createWindow();
   });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-  app.on('before-quit', () => { quitting = true; if (localTtsServer) localTtsServer.close(); });
+  app.on('before-quit', () => { quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin' || quitting) app.quit(); });
 }
