@@ -52,7 +52,8 @@ function pocketTtsReachable(timeout = 450) {
 }
 function locatePocketTts() {
   const explicit = process.env.POCKET_TTS_EXE;
-  const roots = [explicit, path.join(app.getPath('documents'), 'ANUBIS-Voice'), path.join(os.homedir(), 'Documents', 'ANUBIS-Voice'), path.join(app.getPath('userData'), 'voice')];
+  const bundledRuntime = process.resourcesPath ? path.join(process.resourcesPath, 'voice', 'pocket-tts.exe') : null;
+  const roots = [explicit, bundledRuntime, path.join(app.getPath('documents'), 'ANUBIS-Voice'), path.join(os.homedir(), 'Documents', 'ANUBIS-Voice'), path.join(app.getPath('userData'), 'voice')];
   for (const candidate of roots) {
     if (!candidate || !fs.existsSync(candidate)) continue;
     if (fs.statSync(candidate).isFile()) return candidate;
