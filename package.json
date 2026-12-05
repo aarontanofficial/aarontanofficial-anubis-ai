@@ -41,6 +41,12 @@
     "win": {
       "target": "portable",
       "artifactName": "ANUBIS-Desktop-${version}-Portable.${ext}"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "voice-runtime/pocket-tts.exe",
+        "to": "voice/pocket-tts.exe"
+      }
+    ]
   }
 }
