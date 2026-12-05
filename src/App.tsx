@@ -265,6 +265,8 @@ function MeetingAssistant(){
 
 export default function App(){
  const [messages,setMessages]=useState<Message[]>(starter);
+ const [visualAnswer,setVisualAnswer]=useState('');
+ const [visualAnswerOpen,setVisualAnswerOpen]=useState(false);
  const [input,setInput]=useState('');
  const [listening,setListening]=useState(false);
  const [speaking,setSpeaking]=useState(false);
@@ -624,7 +626,7 @@ export default function App(){
      :!latest
       ?'The AHBA report connection is ready, but the first daily report has not been generated yet. The first scheduled check is at 6:00 PM Manila time.'
      :('AHBA Installation Tally report for '+latest.report_date+': '+(latest.leonardo_updated?'Leonardo updated the tally today.':'No qualifying update by Leonardo was detected today.')+' Imported work-order rows: '+latest.imported_rows+'. Manual corrections: '+latest.manual_corrections+'. '+(latest.last_activity_at?'Latest activity: '+new Date(latest.last_activity_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' by '+(latest.last_activity_by||'unknown account')+'.':'No tally activity was recorded today.')+' Checked at '+new Date(latest.checked_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+'.');
-    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
+    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);setVisualAnswer(reply);setVisualAnswerOpen(true);speak(reply);return;
    }
 
    if(remoteIntents.length){
@@ -638,7 +640,7 @@ export default function App(){
     }
     const youtubeSearch=remoteIntents.find((c:any)=>c.site==='youtube'&&c.query)?.query;
     const reply=youtubeSearch?'Certainly, Sir. I have sent your YouTube search for “'+youtubeSearch+'” to '+device.device_name+'. Edge will open the matching YouTube results when the PC checks in.':('Remote request queued for '+device.device_name+': '+labels.join(', ')+'. Your laptop must be awake, online, and running ANUBIS-Agent.exe.');
-    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);await loadRemote();return;
+    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);setVisualAnswer(reply);setVisualAnswerOpen(true);speak(reply);await loadRemote();return;
    }
    const localMatch=q.match(/^(?:anubis[, ]*)?(?:please\s+)?open\s+(spotify|chrome|edge|youtube|notepad|calculator|file explorer|explorer|vscode|visual studio code)$/i);
    if(localMatch){
@@ -646,7 +648,7 @@ export default function App(){
     const app=raw==='file explorer'?'explorer':raw==='visual studio code'?'vscode':raw;
     await launchLocalApp(app);
     const reply='Certainly. I sent the launch request for '+app+'.';
-    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
+    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);setVisualAnswer(reply);setVisualAnswerOpen(true);speak(reply);return;
    }
    if(!supabase)throw new Error('Supabase is not configured.');
    const {data:{session}}=await supabase.auth.getSession();
@@ -840,8 +842,9 @@ export default function App(){
      if(transient&&now-lastSnapAt>1100){
       lastSnapAt=now;cancelled=true;stop();
       setSnapWakeNote('Finger snap detected · opening ANUBIS Talk');
+      ((window as any).anubisDesktop?.wakeWindow?.());
       setVoiceOpen(true);
-      window.setTimeout(()=>{void startVoiceRecording();},250);
+      window.setTimeout(()=>{void startVoiceRecording();},350);
       return;
      }
      frame=requestAnimationFrame(detect);
@@ -871,8 +874,9 @@ export default function App(){
      const normalized=heard.toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim();
      if(/\bhello\s*(?:anubis|anubus)\b/.test(normalized)){
       stopped=true;setWakeNote('Wake word detected · opening voice interface');try{r.stop();}catch{}
+      ((window as any).anubisDesktop?.wakeWindow?.());
       setVoiceOpen(true);
-      window.setTimeout(()=>{if(!listening)startVoice();},450);
+      window.setTimeout(()=>{if(!listening)startVoice();},650);
      }
     };
     r.onerror=(e:any)=>{if(e?.error==='not-allowed')setWakeNote('Microphone blocked · allow microphone access in browser settings');else if(e?.error!=='no-speech')setWakeNote('Wake listener interrupted · attempting to reconnect');};
@@ -961,5 +965,13 @@ const addActionRequest=async()=>{
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
  <section className="belowgrid"><div className="card" id="actions-card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div><input className="compactinput" value={actionSummary} onChange={e=>setActionSummary(e.target.value)} placeholder="Describe a change to queue for review"/><select className="compactinput" value={actionRisk} onChange={e=>setActionRisk(e.target.value)}><option value="routine">Routine</option><option value="sensitive">Sensitive</option><option value="high_impact">High impact</option></select><button className="wideaction" onClick={addActionRequest} disabled={actionBusy||!actionSummary.trim()}><Plus size={14}/>{actionBusy?'Queueing…':'Queue for review'}</button>{actionNote&&<small className="formnote">{actionNote}</small>}{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. Requests are recorded for review only; this release does not execute write actions.</p>}</div><div className="card" id="roadmap-card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Groq chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
  </>}
- </main></div></>;
+ </main></div>
+ {visualAnswerOpen&&visualAnswer&&<div className="anubis-visual-overlay" role="dialog" aria-modal="true" aria-label="ANUBIS visual answer">
+  <div className="anubis-visual-card">
+   <div className="anubis-visual-top"><div><span className="anubis-visual-kicker"><Sparkles size={13}/> ANUBIS · LIVE INTELLIGENCE</span><h2>Here is what I found.</h2></div><button className="anubis-visual-close" onClick={()=>setVisualAnswerOpen(false)} aria-label="Close visual answer"><X size={18}/></button></div>
+   <div className="anubis-visual-content"><MessageContent text={visualAnswer}/></div>
+   <div className="anubis-visual-actions"><button onClick={()=>{void navigator.clipboard?.writeText(visualAnswer);}}>Copy report</button><button onClick={()=>setVisualAnswerOpen(false)}>Return to conversation</button></div>
+  </div>
+ </div>}
+ </>;
 }
