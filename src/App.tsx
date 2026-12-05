@@ -390,6 +390,33 @@ export default function App(){
   const remoteTimer=window.setInterval(()=>{void loadRemote();},7000);
   return ()=>{data.subscription.unsubscribe();window.clearInterval(remoteTimer);};
  },[]);
+ useEffect(()=>{
+  if(!authUser||!supabase)return;
+  let active=true;
+  const checkMorningBrief=async()=>{
+   try{
+    const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const {data:queued,error}=await supabase.from('morning_briefs').select('id,status,briefing_date').eq('briefing_date',day).maybeSingle();
+    if(error||!active||!queued)return;
+    if(queued.status==='queued'){
+     const city=localStorage.getItem('anubis-morning-city')||'Quezon City, Philippines';
+     const {data,error:invokeError}=await supabase.functions.invoke('morning-brief',{body:{city}});
+     if(invokeError||data?.error||!active)return;
+     const id=data?.brief?.id;
+     if(id&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
+      const key='anubis-morning-notified-'+day;
+      if(localStorage.getItem(key)!==id){
+       new Notification('ANUBIS Morning Brief is ready',{body:'Your detailed briefing is ready. Open ANUBIS to listen.',icon:'/aarontanofficial-anubis-ai/anubis-icon.jpg',tag:'anubis-morning-'+day});
+       localStorage.setItem(key,id);
+      }
+     }
+    }
+   }catch{/* Morning brief can retry on the next foreground check. */}
+  };
+  void checkMorningBrief();
+  const morningTimer=window.setInterval(()=>{void checkMorningBrief();},120000);
+  return()=>{active=false;window.clearInterval(morningTimer);};
+ },[authUser]);
  const sendMagicLink=async()=>{
   if(!supabase||!email.trim()||authBusy)return;
   setAuthBusy(true);setAuthNote('');
