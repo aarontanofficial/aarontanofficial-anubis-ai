@@ -2,14 +2,19 @@
   "id": "/aarontanofficial-anubis-ai/",
   "name": "ANUBIS AI — Personal Intelligence",
   "short_name": "ANUBIS",
-  "description": "Gemini-powered personal AI operator and project workspace.",
+  "description": "ANUBIS — your personal AI operator.",
   "start_url": "/aarontanofficial-anubis-ai/",
   "scope": "/aarontanofficial-anubis-ai/",
   "display": "standalone",
-  "background_color": "#080d18",
-  "theme_color": "#080d18",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "orientation": "any",
   "icons": [
-    { "src": "/aarontanofficial-anubis-ai/anubis-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "/aarontanofficial-anubis-ai/anubis-icon.jpg",
+      "sizes": "128x128",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
   ]
 }
