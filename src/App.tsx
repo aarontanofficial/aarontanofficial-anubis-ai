@@ -281,9 +281,9 @@ export default function App(){
  const neuralAudioRef=useRef<HTMLAudioElement|null>(null);
  const neuralAudioUrlRef=useRef<string|null>(null);
  const [voiceUsage,setVoiceUsage]=useState<{used:number;limit:number}|null>(null);
- const [neuralVoiceStatus,setNeuralVoiceStatus]=useState('Local Pocket TTS · Paul on ANUBIS Desktop');
+ const [neuralVoiceStatus,setNeuralVoiceStatus]=useState('Local Pocket TTS companion · Paul primary');
  const [selectedSpeechVoice,setSelectedSpeechVoice]=useState(()=>localStorage.getItem('anubis-speech-voice')||'');
- const [voiceNote,setVoiceNote]=useState('Desktop: local Pocket TTS · Paul primary · Charles backup. Web: ElevenLabs neural voice. No device-native speech fallback.');
+ const [voiceNote,setVoiceNote]=useState('Web voice test: keep ANUBIS Desktop and Pocket TTS running on the same Windows PC. Paul is primary; Charles is backup. No automatic ElevenLabs usage or device-native fallback.');
  const [autonomy]=useState('Balanced');
  const [status,setStatus]=useState(isConfigured?'Checking workspace…':'Setup required');
  const [email,setEmail]=useState('');
@@ -524,52 +524,51 @@ export default function App(){
   const spoken=cleanSpeechText(text);if(!spoken)return;
   stopSpeech();
   const finish=()=>{setSpeaking(false);if(continuousVoiceRef.current&&voiceOpen){window.setTimeout(()=>{if(continuousVoiceRef.current)startVoice();},650);}};
+  const playLocal=async(blob:Blob,voiceName:string)=>{
+   const url=URL.createObjectURL(blob);neuralAudioUrlRef.current=url;
+   const audio=new Audio(url);neuralAudioRef.current=audio;
+   audio.onplay=()=>{setSpeaking(true);setNeuralVoiceStatus('Speaking locally · Pocket TTS · '+(voiceName==='charles'?'Charles':'Paul'));};
+   audio.onended=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;setNeuralVoiceStatus('Ready · Pocket TTS · '+(voiceName==='charles'?'Charles':'Paul'));finish();};
+   audio.onerror=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;setNeuralVoiceStatus('Local speech playback failed · text remains available');finish();};
+   await audio.play();
+  };
   const desktop=(window as any).anubisDesktop;
   if(desktop?.synthesizeSpeech){
    try{
-    let activeLocalVoice='paul';
-    setNeuralVoiceStatus('Generating locally · Pocket TTS · Paul');
+    let active='paul';setNeuralVoiceStatus('Generating locally · Pocket TTS · Paul');
     let result:any;
     try{result=await desktop.synthesizeSpeech(spoken,'paul');}
-    catch(primaryError){
-     activeLocalVoice='charles';
-     setNeuralVoiceStatus('Paul unavailable · trying backup voice Charles');
-     result=await desktop.synthesizeSpeech(spoken,'charles');
-    }
+    catch{active='charles';setNeuralVoiceStatus('Paul unavailable · trying backup voice Charles');result=await desktop.synthesizeSpeech(spoken,'charles');}
     if(!result?.audioBase64)throw new Error('Pocket TTS returned no audio.');
     const binary=atob(result.audioBase64);const bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-    const url=URL.createObjectURL(new Blob([bytes],{type:result.mimeType||'audio/wav'}));neuralAudioUrlRef.current=url;
-    const audio=new Audio(url);neuralAudioRef.current=audio;
-    audio.onplay=()=>{setSpeaking(true);setNeuralVoiceStatus('Speaking locally · Pocket TTS · '+(activeLocalVoice==='charles'?'Charles':'Paul'));};
-    audio.onended=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;setNeuralVoiceStatus('Ready · Pocket TTS · '+(activeLocalVoice==='charles'?'Charles':'Paul'));finish();};
-    audio.onerror=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;setNeuralVoiceStatus('Local speech playback failed · text remains available');finish();};
-    await audio.play();return;
+    await playLocal(new Blob([bytes],{type:result.mimeType||'audio/wav'}),active);return;
    }catch(error){
-    setNeuralVoiceStatus('Pocket TTS unavailable · keep the local server running at 127.0.0.1:8000');
+    setNeuralVoiceStatus('Pocket TTS unavailable · text remains available');
     setVoiceNote(error instanceof Error?error.message:'Local Pocket TTS could not generate speech.');
     finish();return;
    }
   }
-  try{
-   if(supabase){
-    const {data,error}=await supabase.functions.invoke('anubis-voice',{body:{text:spoken}});
-    if(!error&&data?.audio_base64){
-     const binary=atob(data.audio_base64);const bytes=new Uint8Array(binary.length);
-     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-     const url=URL.createObjectURL(new Blob([bytes],{type:data.mime_type||'audio/mpeg'}));neuralAudioUrlRef.current=url;
-     const audio=new Audio(url);neuralAudioRef.current=audio;
-     if(typeof data.characters_used==='number')setVoiceUsage({used:data.characters_used,limit:data.monthly_limit||8000});
-     setNeuralVoiceStatus('ElevenLabs neural voice · '+Number(data.characters_remaining??0).toLocaleString()+' characters remaining this month');
-     audio.onplay=()=>setSpeaking(true);
-     audio.onended=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;finish();};
-     audio.onerror=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;setNeuralVoiceStatus('Neural playback unavailable · text remains available');finish();};
-     await audio.play();return;
+  setNeuralVoiceStatus('Checking local ANUBIS voice companion…');
+  for(const candidate of ['paul','charles']){
+   try{
+    const response=await fetch('http://127.0.0.1:8765/tts',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({text:spoken,voice:candidate}),signal:AbortSignal.timeout(125000),cache:'no-store'
+    });
+    if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(detail.error||'Local voice companion returned HTTP '+response.status+'.');}
+    const audioBlob=await response.blob();
+    if(!audioBlob.size)throw new Error('Pocket TTS returned an empty audio file.');
+    await playLocal(audioBlob,candidate);return;
+   }catch(error){
+    if(candidate==='paul'){
+     setNeuralVoiceStatus('Paul unavailable · trying backup voice Charles');
+     continue;
     }
-    if(data?.error)setNeuralVoiceStatus(data.error);
-    if(error)setNeuralVoiceStatus('Neural voice unavailable · text remains available');
-   }else setNeuralVoiceStatus('Cloud voice unavailable · text remains available');
-  }catch{setNeuralVoiceStatus('Neural voice unavailable · text remains available');}
+    setNeuralVoiceStatus('Local voice companion unavailable · no device voice or automatic cloud charge');
+    setVoiceNote(error instanceof Error?error.message:'Start ANUBIS Desktop and Pocket TTS on this same PC, then retry.');
+   }
+  }
   finish();
  };
  const getSpeechVoiceLabel=()=>neuralVoiceStatus;
@@ -930,7 +929,7 @@ const addActionRequest=async()=>{
  <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
- <div className="card" id="snap-wake-card"><div className="cardhead"><b>FINGER-SNAP WAKE</b><AudioLines size={16}/></div><p className="hint">Separate from Continuous Conversation. Enable this to wake ANUBIS from the idle dashboard with one sharp finger snap. Keep the PWA open, Talk closed, and the screen awake. Audio is analysed locally and is not uploaded or recorded.</p><div className="projectitem"><div><b>Single finger-snap wake</b><small>{snapWakeNote}</small></div><button className="textaction" onClick={toggleSnapWake}>{snapWakeEnabled?'Turn off':'Enable'}</button></div><small className="hint">Enable this separately from Continuous Conversation. Wait until the status says “Microphone active · listening for one finger snap”, then snap once while Talk is closed. If Talk is already open, use its microphone control instead. iPhone may suspend microphone analysis when locked or backgrounded.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Experimental wake phrase for browsers that expose continuous speech recognition. Say “Hello, ANUBIS” to open voice input. iPhone Safari availability depends on iOS/browser support; if unavailable, use finger-snap wake or tap-to-talk.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Requires the PWA to remain open in the foreground with the screen awake. iOS may suspend microphone and speech recognition in the background or when locked; this is not an always-on Siri replacement.</small></div><div className="card" id="browser-card"><div className="cardhead"><b>BROWSER & DEVICE COMPATIBILITY</b><Settings2 size={16}/></div><p className="hint">{browserStatus}</p><div className="projectitem"><div><b>Secure context</b><small>{window.isSecureContext?'HTTPS / secure context available':'HTTPS required for microphone access'}</small></div></div><div className="projectitem"><div><b>Speech recognition</b><small>{((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition)?'Available in this browser':'Not exposed by this browser'}</small></div></div><div className="projectitem"><div><b>Speech synthesis</b><small>{'speechSynthesis' in window?'Available':'Not available'}</small></div></div><small className="hint">On iPhone, finger-snap wake and tap-to-record are available while ANUBIS is open. Background wake-word listening is not reliable. Keep ANUBIS open and the screen awake.</small></div><div className="card" id="continuous-card"><div className="cardhead"><b>CONTINUOUS CONVERSATION</b><AudioLines size={16}/></div><p className="hint">Keeps an active Talk session going after ANUBIS replies. This does not detect finger snaps or wake ANUBIS from the dashboard. On iPhone, the next recording can start automatically, but you must tap Stop recording after each turn.</p><div className="projectitem"><div><b>Hands-free conversation</b><small>{continuousVoice?'Enabled · listen again after each reply':'Disabled · one command per activation'}</small></div><button className="textaction" onClick={toggleContinuousConversation}>{continuousVoice?'Disable':'Enable'}</button></div></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · LOCAL NEURAL</b><Volume2 size={16}/></div><p className="hint">ANUBIS Desktop speaks with Pocket TTS locally. Paul is the primary voice; Charles is the backup. Local speech uses your PC and consumes no ElevenLabs credits. The hosted PWA retains ElevenLabs as its optional neural provider.</p><div className="projectitem"><div><b>Speech engine</b><small>{getSpeechVoiceLabel()}</small></div></div><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">No device-native speech fallback. If neural generation is unavailable, ANUBIS keeps the answer in text.</small></div> <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
+ <div className="card" id="snap-wake-card"><div className="cardhead"><b>FINGER-SNAP WAKE</b><AudioLines size={16}/></div><p className="hint">Separate from Continuous Conversation. Enable this to wake ANUBIS from the idle dashboard with one sharp finger snap. Keep the PWA open, Talk closed, and the screen awake. Audio is analysed locally and is not uploaded or recorded.</p><div className="projectitem"><div><b>Single finger-snap wake</b><small>{snapWakeNote}</small></div><button className="textaction" onClick={toggleSnapWake}>{snapWakeEnabled?'Turn off':'Enable'}</button></div><small className="hint">Enable this separately from Continuous Conversation. Wait until the status says “Microphone active · listening for one finger snap”, then snap once while Talk is closed. If Talk is already open, use its microphone control instead. iPhone may suspend microphone analysis when locked or backgrounded.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Experimental wake phrase for browsers that expose continuous speech recognition. Say “Hello, ANUBIS” to open voice input. iPhone Safari availability depends on iOS/browser support; if unavailable, use finger-snap wake or tap-to-talk.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Requires the PWA to remain open in the foreground with the screen awake. iOS may suspend microphone and speech recognition in the background or when locked; this is not an always-on Siri replacement.</small></div><div className="card" id="browser-card"><div className="cardhead"><b>BROWSER & DEVICE COMPATIBILITY</b><Settings2 size={16}/></div><p className="hint">{browserStatus}</p><div className="projectitem"><div><b>Secure context</b><small>{window.isSecureContext?'HTTPS / secure context available':'HTTPS required for microphone access'}</small></div></div><div className="projectitem"><div><b>Speech recognition</b><small>{((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition)?'Available in this browser':'Not exposed by this browser'}</small></div></div><div className="projectitem"><div><b>Speech synthesis</b><small>{'speechSynthesis' in window?'Available':'Not available'}</small></div></div><small className="hint">On iPhone, finger-snap wake and tap-to-record are available while ANUBIS is open. Background wake-word listening is not reliable. Keep ANUBIS open and the screen awake.</small></div><div className="card" id="continuous-card"><div className="cardhead"><b>CONTINUOUS CONVERSATION</b><AudioLines size={16}/></div><p className="hint">Keeps an active Talk session going after ANUBIS replies. This does not detect finger snaps or wake ANUBIS from the dashboard. On iPhone, the next recording can start automatically, but you must tap Stop recording after each turn.</p><div className="projectitem"><div><b>Hands-free conversation</b><small>{continuousVoice?'Enabled · listen again after each reply':'Disabled · one command per activation'}</small></div><button className="textaction" onClick={toggleContinuousConversation}>{continuousVoice?'Disable':'Enable'}</button></div></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · LOCAL NEURAL</b><Volume2 size={16}/></div><p className="hint">The ANUBIS website can use Pocket TTS running locally on this same PC through the ANUBIS Desktop companion. Paul is primary; Charles is backup. Local speech consumes no ElevenLabs credits. If the companion is unavailable, ANUBIS keeps the response in text instead of silently charging cloud voice usage or switching to device speech.</p><div className="projectitem"><div><b>Speech engine</b><small>{getSpeechVoiceLabel()}</small></div></div><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">No device-native speech fallback. If neural generation is unavailable, ANUBIS keeps the answer in text.</small></div> <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
  <div className="card autonomycard" id="permission-card"><div className="cardhead"><b>PERMISSION CONTROL</b><ShieldCheck size={16}/></div><div className="permission"><div className="permissionicon"><Check size={16}/></div><div><b>Routine operations</b><small>Read, report, draft and save reminders</small></div></div><div className="permission"><div className="permissionicon amber"><LockKeyhole size={16}/></div><div><b>Sensitive operations</b><small>Require explicit confirmation</small></div></div></div>
  <div className="footnote"><LockKeyhole size={12}/> Provider and connector secrets stay server-side.</div></div></section>
  <section className="belowgrid"><div className="card" id="actions-card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div><input className="compactinput" value={actionSummary} onChange={e=>setActionSummary(e.target.value)} placeholder="Describe a change to queue for review"/><select className="compactinput" value={actionRisk} onChange={e=>setActionRisk(e.target.value)}><option value="routine">Routine</option><option value="sensitive">Sensitive</option><option value="high_impact">High impact</option></select><button className="wideaction" onClick={addActionRequest} disabled={actionBusy||!actionSummary.trim()}><Plus size={14}/>{actionBusy?'Queueing…':'Queue for review'}</button>{actionNote&&<small className="formnote">{actionNote}</small>}{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. Requests are recorded for review only; this release does not execute write actions.</p>}</div><div className="card" id="roadmap-card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Groq chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
