@@ -17,6 +17,17 @@ jobs:
     steps:
       - name: Check out ANUBIS
         uses: actions/checkout@v4
+      - name: Download bundled Pocket TTS Windows runtime
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "pocket-tts-windows.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "pocket-tts-extract"
+          Invoke-WebRequest -Uri "https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-x86_64-pc-windows-msvc.zip" -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $runtime = Get-ChildItem -Path $extract -Filter "pocket-tts.exe" -Recurse | Select-Object -First 1
+          if (-not $runtime) { throw "Pocket TTS executable was not found in the official release archive." }
+          New-Item -ItemType Directory -Path "voice-runtime" -Force | Out-Null
+          Copy-Item $runtime.FullName "voice-runtime/pocket-tts.exe" -Force
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
