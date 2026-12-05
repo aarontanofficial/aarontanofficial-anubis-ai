@@ -65,6 +65,31 @@ if (!hasSingleInstanceLock) {
   });
   app.on('open-url', (event, url) => { event.preventDefault(); handleDeepLink(url); });
   ipcMain.on('anubis:retry', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(APP_URL); });
+  ipcMain.handle('anubis:tts', async (event, payload = {}) => {
+    const senderUrl = event.senderFrame?.url || '';
+    try {
+      if (new URL(senderUrl).origin !== APP_ORIGIN) throw new Error('ANUBIS voice request origin was rejected.');
+    } catch { throw new Error('ANUBIS voice request origin was rejected.'); }
+    const text = typeof payload.text === 'string' ? payload.text.trim() : '';
+    const voice = payload.voice === 'charles' ? 'charles' : 'paul';
+    if (!text) throw new Error('Speech text is empty.');
+    if (text.length > 8000) throw new Error('Local speech is limited to 8,000 characters per request.');
+    const form = new FormData();
+    form.append('text', text);
+    form.append('voice_url', voice);
+    let response;
+    try {
+      response = await fetch('http://127.0.0.1:8000/tts', { method: 'POST', body: form, signal: AbortSignal.timeout(120000) });
+    } catch {
+      throw new Error('Pocket TTS is not running. Start pocket-tts.exe serve --default-voice paul and try again.');
+    }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error('Pocket TTS returned HTTP ' + response.status + (detail ? ': ' + detail.slice(0, 240) : '.'));
+    }
+    const audio = Buffer.from(await response.arrayBuffer());
+    return { audioBase64: audio.toString('base64'), mimeType: response.headers.get('content-type') || 'audio/wav', voice };
+  });
   function createWindow() {
     mainWindow = new BrowserWindow({
       width: 1540, height: 960, minWidth: 1160, minHeight: 720, show: false,
