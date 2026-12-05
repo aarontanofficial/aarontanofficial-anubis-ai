@@ -717,3 +717,20 @@ footer{border-color:var(--anubis-line)!important;color:var(--anubis-muted)!impor
 .message-table tr:last-child td{border-bottom:0}
 .message-table tbody tr:nth-child(even){background:rgba(23,75,62,.035)}
 .voice-response{overflow-wrap:anywhere}
+
+
+/* ANUBIS visual intelligence overlay */
+.anubis-visual-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:28px;background:rgba(2,8,18,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:anubis-overlay-in .22s ease-out}
+.anubis-visual-card{width:min(900px,94vw);max-height:min(82vh,900px);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(106,190,235,.36);border-radius:22px;background:linear-gradient(145deg,rgba(15,34,54,.98),rgba(7,17,30,.985));box-shadow:0 28px 110px rgba(0,0,0,.58),0 0 50px rgba(39,142,194,.13);color:#eaf5ff}
+.anubis-visual-top{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:24px 28px 18px;border-bottom:1px solid rgba(121,177,211,.16);background:radial-gradient(ellipse at 10% 0%,rgba(43,145,197,.18),transparent 60%)}
+.anubis-visual-kicker{display:flex;align-items:center;gap:8px;color:#8ed8ff;font-size:10px;font-weight:800;letter-spacing:2px}
+.anubis-visual-top h2{margin:10px 0 0;color:#f2f8ff;font-size:25px;font-weight:650;letter-spacing:-.5px}
+.anubis-visual-close{width:36px;height:36px;display:grid;place-items:center;border:1px solid rgba(150,190,220,.22);border-radius:10px;background:rgba(255,255,255,.055);color:#c7deef;cursor:pointer}
+.anubis-visual-content{padding:22px 28px;overflow:auto;color:#dceaf5;font-size:14px;line-height:1.75}
+.anubis-visual-content p{margin:0 0 13px}.anubis-visual-content h1,.anubis-visual-content h2,.anubis-visual-content h3{color:#f1f8ff;margin:16px 0 9px}.anubis-visual-content ul,.anubis-visual-content ol{padding-left:22px}.anubis-visual-content li{margin:5px 0}
+.anubis-visual-content strong{color:#a9ddff}.anubis-visual-content .message-table-wrap{background:rgba(255,255,255,.96);border-color:rgba(105,190,235,.24)}
+.anubis-visual-actions{display:flex;justify-content:flex-end;gap:10px;padding:15px 22px;border-top:1px solid rgba(121,177,211,.16);background:rgba(3,12,23,.55)}
+.anubis-visual-actions button{border:1px solid rgba(112,182,222,.3);border-radius:10px;padding:10px 15px;background:rgba(39,111,153,.2);color:#dff3ff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.anubis-visual-actions button:last-child{background:linear-gradient(110deg,#17618b,#155a4b);border-color:rgba(110,207,192,.35)}
+@keyframes anubis-overlay-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.anubis-visual-overlay{padding:12px}.anubis-visual-card{width:100%;max-height:90vh;border-radius:16px}.anubis-visual-top{padding:18px}.anubis-visual-top h2{font-size:21px}.anubis-visual-content{padding:16px}.anubis-visual-actions{padding:12px;flex-wrap:wrap}}
