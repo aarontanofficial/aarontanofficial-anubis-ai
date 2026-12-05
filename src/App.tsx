@@ -407,7 +407,7 @@ export default function App(){
      if(id&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
       const key='anubis-morning-notified-'+day;
       if(localStorage.getItem(key)!==id){
-       new Notification('ANUBIS Morning Brief is ready',{body:'Your detailed briefing is ready. Open ANUBIS to listen.',icon:'/aarontanofficial-anubis-ai/anubis-icon.jpg',tag:'anubis-morning-'+day});
+       void navigator.serviceWorker.ready.then(reg=>reg.showNotification('ANUBIS Morning Brief is ready',{body:'Your detailed briefing is ready. Open ANUBIS to listen.',icon:'/aarontanofficial-anubis-ai/anubis-icon.jpg',tag:'anubis-morning-'+day,data:{url:'/aarontanofficial-anubis-ai/?brief=1'}}));
        localStorage.setItem(key,id);
       }
      }
