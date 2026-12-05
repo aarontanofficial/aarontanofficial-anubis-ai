@@ -132,8 +132,20 @@ Deno.serve(async (req: Request) => {
     else ahba = { status: "setup_required", note: String(a.error ?? "AHBA report unavailable.") };
   } catch { ahba = { status: "unavailable", note: "AHBA report could not be reached." }; }
 
+  let gmail: Record<string, unknown> = { status: "not_connected", accounts: [], messages: [], note: "Connect one or more Gmail accounts to include important unread messages." };
+  try {
+    const gmailRes = await fetch(url + "/functions/v1/gmail-inbox", {
+      method: "POST",
+      headers: { Authorization: authorization, apikey: anon, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    const g = await gmailRes.json();
+    if (gmailRes.ok) gmail = g;
+    else gmail = { status: "unavailable", accounts: [], messages: [], note: String(g.error ?? "Gmail could not be read.") };
+  } catch { gmail = { status: "unavailable", accounts: [], messages: [], note: "Gmail could not be reached." }; }
+
   const data = {
-    date: day, timezone: "Asia/Manila", city, weather,
+    date: day, timezone: "Asia/Manila", city, weather, gmail,
     calendar: { status: "not_connected", note: "Google Calendar OAuth has not been connected to this ANUBIS deployment yet." },
     tasks: reminders, pending_actions: actions, projects,
     github: { status: githubStatus, repositories: github },
@@ -148,9 +160,9 @@ Deno.serve(async (req: Request) => {
       const prompt = [
         "You are ANUBIS, a calm, precise personal AI operator speaking to Sir.",
         "Write a detailed 3–5 minute morning briefing for today. Use Asia/Manila dates and times.",
-        "Cover these headings in this order: Weather; Calendar and meetings; Tasks and deadlines; ANUBIS projects and GitHub; AHBA work reports; Important news; Recommended priorities.",
-        "Be clear about missing integrations and unavailable data. Do not invent calendar events, weather facts, task deadlines, GitHub activity, AHBA results, or news. If a section has no verified data, say it is not connected or unavailable.",
-        "Highlight overdue or near-term tasks and pending approvals. For news, summarize only the supplied headlines and include source names. End with the top three recommended priorities.",
+        "Cover these headings in this order: Weather; Calendar and meetings; Important unread emails; Tasks and deadlines; ANUBIS projects and GitHub; AHBA work reports; Important news; Recommended priorities.",
+        "Be clear about missing integrations and unavailable data. Do not invent calendar events, email content, weather facts, task deadlines, GitHub activity, AHBA results, or news. If a section has no verified data, say it is not connected or unavailable.",
+        "Summarize only the supplied important unread email sender, subject and snippet; never send, delete, archive, mark read, or modify email. Highlight overdue or near-term tasks and pending approvals. For news, summarize only the supplied headlines and include source names. End with the top three recommended priorities.",
         "Keep it natural for spoken delivery. Avoid markdown tables and avoid saying that you completed actions.",
         "DATA: " + JSON.stringify(data).slice(0, 24000),
       ].join("\n\n");
@@ -177,6 +189,7 @@ Deno.serve(async (req: Request) => {
       "Good morning, Sir. Here is your ANUBIS briefing for " + day + ".",
       "Weather: " + (weather.status === "live" ? JSON.stringify(weather) : "Live weather is currently unavailable for " + city + "."),
       "Calendar and meetings: Google Calendar is not connected yet, so I cannot verify today's events.",
+      "Important unread emails: " + (Array.isArray(gmail.messages) && gmail.messages.length ? JSON.stringify(gmail.messages) : "No connected Gmail accounts or no important unread emails were found."),
       "Tasks and deadlines: " + (due || "No dated active reminders were found.") + (actions.length ? "\nPending approvals: " + actions.length : ""),
       "ANUBIS projects and GitHub: " + projects.length + " active projects are registered. GitHub status: " + githubStatus + ".",
       "AHBA work reports: " + (ahba.status === "connected" ? JSON.stringify(ahba.reports) : String(ahba.note)),
