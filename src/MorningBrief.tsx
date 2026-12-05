@@ -54,7 +54,10 @@ export default function MorningBrief({ onSpeak }: Props) {
         setRecord(data as BriefRecord);
         setNote(data.status === "ready" ? "Today's briefing · " + fmt(data.generated_at) : "Scheduled briefing queued · preparing live sources…");
       }
-      if (!data || data.status !== "ready") void generate(false);
+      const manilaTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+      if (data && data.status !== "ready") void generate(false);
+      else if (!data && manilaTime >= "07:00") void generate(false);
+      else if (!data) setNote("Next briefing scheduled for 07:00 Asia/Manila.");
       else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         const key = "anubis-morning-notified-" + data.briefing_date;
         if (localStorage.getItem(key) !== data.id) {
