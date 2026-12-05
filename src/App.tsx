@@ -283,7 +283,7 @@ export default function App(){
  const [voiceUsage,setVoiceUsage]=useState<{used:number;limit:number}|null>(null);
  const [neuralVoiceStatus,setNeuralVoiceStatus]=useState('Neural voice · free allowance');
  const [selectedSpeechVoice,setSelectedSpeechVoice]=useState(()=>localStorage.getItem('anubis-speech-voice')||'');
- const [voiceNote,setVoiceNote]=useState('British butler profile · deep and natural');
+ const [voiceNote,setVoiceNote]=useState('Neural masculine operator voice · free monthly allowance');
  const [autonomy]=useState('Balanced');
  const [status,setStatus]=useState(isConfigured?'Checking workspace…':'Setup required');
  const [email,setEmail]=useState('');
@@ -700,6 +700,7 @@ export default function App(){
   }catch(e){setVoiceTranscript(e instanceof Error?e.message:'Could not access the microphone. Check Safari microphone permission.');}
  };
  const startVoice=()=>{
+  stopSpeech();
   if(!window.isSecureContext){setVoiceTranscript('Voice features require HTTPS. Open the secure ANUBIS website.');setVoiceOpen(true);return;}
   const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
   const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
