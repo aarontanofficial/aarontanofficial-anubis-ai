@@ -5,6 +5,24 @@ import * as THREE from 'three';
 import MorningBrief from './MorningBrief';
 
 type Message={role:'user'|'assistant';text:string};
+
+async function readableFunctionError(error: unknown): Promise<string> {
+ const fallback=error instanceof Error?error.message:'Unexpected error';
+ const context=(error as any)?.context;
+ if(context && typeof context.clone==='function'){
+  try{
+   const payload=await context.clone().json();
+   if(payload?.code==='GROQ_RATE_LIMITED'){
+    const seconds=Number(payload.retry_after_seconds);
+    return seconds>0
+     ?'Groq is temporarily rate-limiting ANUBIS. Your request is still in this chat; please try again in about '+seconds+' seconds.'
+     :'Groq is temporarily rate-limiting ANUBIS. Your request is still in this chat; please try again in a little while.';
+   }
+   if(typeof payload?.error==='string')return payload.error;
+  }catch{/* Use the SDK error if the response body is unavailable. */}
+ }
+ return fallback;
+}
 type Project={id:string;name:string;description?:string|null;repository_url?:string|null;status:string;source_type:string};
 type Reminder={id:string;title:string;due_at?:string|null;status:string;recurrence:string};
 type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
@@ -542,7 +560,7 @@ export default function App(){
    if(!data?.reply)throw new Error('ANUBIS returned an empty response.');
    setMessages(m=>[...m,{role:'assistant',text:data.reply}]);speak(data.reply);
   }catch(e){
-   const msg=e instanceof Error?e.message:'Unexpected error';
+   const msg=await readableFunctionError(e);
    setMessages(m=>[...m,{role:'assistant',text:'I could not complete that request: '+msg}]);
   }finally{setBusy(false);}
  };
