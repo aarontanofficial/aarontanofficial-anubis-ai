@@ -39,7 +39,12 @@ Deno.serve(async (req: Request) => {
       if (!tokenRes.ok || !token.access_token) { accountStatus.push({ email: account.email, status: "reauthorization_required" }); continue; }
       const listRes = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?q=is%3Aunread%20is%3Aimportant&maxResults=8", { headers: { Authorization: "Bearer " + token.access_token } });
       const list = await listRes.json();
-      if (!listRes.ok) { accountStatus.push({ email: account.email, status: "read_failed" }); continue; }
+      if (!listRes.ok) {
+        const apiError = list?.error || {};
+        const reason = Array.isArray(apiError.errors) ? apiError.errors[0]?.reason : undefined;
+        accountStatus.push({ email: account.email, status: "read_failed", http_status: listRes.status, error_code: String(apiError.code || listRes.status), reason: String(reason || apiError.status || apiError.message || "Gmail API request failed").slice(0, 180) });
+        continue;
+      }
       const items = await Promise.all((list.messages || []).slice(0, 8).map(async (item: any) => {
         const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/" + encodeURIComponent(item.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date", { headers: { Authorization: "Bearer " + token.access_token } });
         if (!res.ok) return null;
