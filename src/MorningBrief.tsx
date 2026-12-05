@@ -168,6 +168,8 @@ export default function MorningBrief({ onSpeak }: Props) {
         </div>
         {(gmail?.accounts || []).map((a: any) => <div className="morning-list-row" key={a.email}>
           <b>{a.email}</b><small>{a.status === "connected" ? (a.unread_important || 0) + " important unread" : a.status.replace(/_/g, " ")}</small>
+          {a.status === "read_failed" && <small className="formnote morning-error">Gmail API {a.http_status || ""} · {a.reason || "Request failed"}</small>}
+          {a.status === "reauthorization_required" && <small className="formnote morning-error">Google authorization expired or was revoked. Disconnect and reconnect this account.</small>}
           <button className="wideaction" onClick={() => void disconnectGmail(a.email)} disabled={gmailBusy}>Disconnect</button>
         </div>)}
         {(gmail?.messages || []).length ? gmail.messages.map((email: any) => <div className="morning-list-row" key={email.account + email.id}>
