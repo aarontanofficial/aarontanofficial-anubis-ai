@@ -673,3 +673,39 @@ footer{border-color:var(--anubis-line)!important;color:var(--anubis-muted)!impor
 .settings-instructions{background:#f0f7f3!important;border-color:#cce4d7!important;color:#174b3e!important}
 .settings-instructions li{color:#315d4d!important}
 @media(max-width:900px){.sidebar{background:#174b3e!important}}
+
+
+/* ANUBIS Morning Brief · white / cobalt / deep pine */
+.morning-brief-page{display:flex;flex-direction:column;gap:18px;padding-bottom:30px}
+.morning-brief-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 28px;border:1px solid #dce5ee;border-radius:16px;background:linear-gradient(115deg,#fff 0%,#f4f8ff 58%,#edf8f3 100%);color:#17191c}
+.morning-brief-hero h2{font-size:clamp(27px,3vw,38px);font-weight:650;letter-spacing:-1.3px;margin:10px 0}
+.morning-brief-hero h2 em{font-style:normal;color:#2563eb}
+.morning-brief-hero p{max-width:620px;color:#526171;font-size:13px;line-height:1.7;margin:0 0 10px}
+.morning-brief-note{color:#174b3e;font-size:10px}
+.morning-brief-mark{width:104px;height:104px;flex:0 0 104px;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;background:linear-gradient(145deg,#2563eb,#174b3e);box-shadow:0 12px 30px #2563eb26}
+.morning-brief-mark b{font-size:19px;letter-spacing:1px}.morning-brief-mark small{font-size:8px;letter-spacing:2px}
+.morning-brief-controls{background:#fff!important;border-color:#dce5ee!important;color:#17191c;display:grid;grid-template-columns:minmax(190px,.7fr) minmax(0,1.3fr);gap:15px;align-items:end}
+.morning-brief-controls label{font-size:10px;color:#526171;letter-spacing:.3px}
+.morning-brief-controls .compactinput{background:#fff;color:#17191c;border-color:#d6e0ea;font-size:12px}
+.morning-brief-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.morning-brief-actions .wideaction{margin:0;min-height:39px;background:#f4f8ff;border-color:#d7e4f2;color:#174b3e;font-size:10px}
+.morning-brief-actions .morning-play,.morning-play{background:linear-gradient(110deg,#2563eb,#174b3e)!important;color:#fff!important;border:0!important}
+.morning-brief-controls .hint{grid-column:1/-1;color:#667486;margin:0}
+.morning-error{grid-column:1/-1;color:#b42318}
+.morning-brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.morning-source-card{background:#fff!important;border-color:#dce5ee!important;color:#17191c;min-width:0}
+.morning-source-card .cardhead{color:#174b3e}
+.morning-source-card .cardhead svg{color:#2563eb}
+.morning-source-card h3{font-size:16px;color:#17191c;margin:0 0 9px;font-weight:650}
+.morning-source-card p,.morning-source-card>small{color:#526171;font-size:11px;line-height:1.65}
+.weather-temp{font-size:38px;font-weight:650;letter-spacing:-2px;color:#2563eb;margin:5px 0}
+.morning-list-row{display:flex;flex-direction:column;gap:4px;padding:9px 0;border-top:1px solid #edf1f5;min-width:0}
+.morning-list-row b{font-size:11px;color:#17191c;overflow-wrap:anywhere}
+.morning-list-row small{font-size:9px;color:#667486;line-height:1.5}
+.morning-list-row a{display:flex;align-items:flex-start;gap:5px;color:#174b3e;font-size:11px;line-height:1.5;text-decoration:none}
+.morning-list-row a:hover{text-decoration:underline}
+.morning-brief-script{background:#fff!important;border-color:#dce5ee!important;color:#17191c}
+.morning-brief-script .cardhead{color:#174b3e}
+.morning-brief-script pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.8 Inter,ui-sans-serif,system-ui,sans-serif;color:#263443;margin:0 0 14px}
+.morning-brief-script .wideaction{max-width:260px}
+@media(max-width:760px){.morning-brief-controls{grid-template-columns:1fr}.morning-brief-actions{grid-template-columns:1fr}.morning-brief-grid{grid-template-columns:1fr}.morning-brief-hero{padding:20px}.morning-brief-mark{width:78px;height:78px;flex-basis:78px;border-radius:22px}}
