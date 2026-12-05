@@ -579,8 +579,9 @@ export default function App(){
    if(!response.ok)throw new Error('HTTP '+response.status);
    const data=await response.json();
    if(!data?.ok)throw new Error('Companion did not confirm readiness.');
+   if(!data?.engine_ready)throw new Error('ANUBIS Desktop is ready, but Pocket TTS is still starting or unavailable.');
    setLocalVoiceConnection('Connected · Pocket TTS · Paul primary');
-   setVoiceNote('Local companion is reachable. Keep Pocket TTS running at 127.0.0.1:8000.');
+   setVoiceNote(data?.managed_by_desktop?'Connected · Desktop launched Pocket TTS automatically.':'Connected · using an existing Pocket TTS server.');
   }catch(error){
    setLocalVoiceConnection('Not connected · start ANUBIS Desktop');
    setVoiceNote(error instanceof Error?error.message:'Local voice companion is unavailable.');
@@ -600,6 +601,17 @@ export default function App(){
   setAgentNote('Connected · launched '+app);
   return data;
  };
+ const persistLocalTurn=async(userText:string,assistantText:string)=>{
+  if(!supabase)return;
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session)return;
+   await supabase.from('conversation_messages').insert([
+    {owner_id:session.user.id,role:'user',content:userText},
+    {owner_id:session.user.id,role:'assistant',content:assistantText}
+   ]);
+  }catch(error){console.warn('ANUBIS could not persist this local conversation turn.',error);}
+ };
  const send=async(text=input)=>{
   const q=text.trim();if(!q||busy)return;
   setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
@@ -612,7 +624,7 @@ export default function App(){
      :!latest
       ?'The AHBA report connection is ready, but the first daily report has not been generated yet. The first scheduled check is at 6:00 PM Manila time.'
      :('AHBA Installation Tally report for '+latest.report_date+': '+(latest.leonardo_updated?'Leonardo updated the tally today.':'No qualifying update by Leonardo was detected today.')+' Imported work-order rows: '+latest.imported_rows+'. Manual corrections: '+latest.manual_corrections+'. '+(latest.last_activity_at?'Latest activity: '+new Date(latest.last_activity_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' by '+(latest.last_activity_by||'unknown account')+'.':'No tally activity was recorded today.')+' Checked at '+new Date(latest.checked_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+'.');
-    setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
+    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
    }
 
    if(remoteIntents.length){
@@ -626,7 +638,7 @@ export default function App(){
     }
     const youtubeSearch=remoteIntents.find((c:any)=>c.site==='youtube'&&c.query)?.query;
     const reply=youtubeSearch?'Certainly, Sir. I have sent your YouTube search for “'+youtubeSearch+'” to '+device.device_name+'. Edge will open the matching YouTube results when the PC checks in.':('Remote request queued for '+device.device_name+': '+labels.join(', ')+'. Your laptop must be awake, online, and running ANUBIS-Agent.exe.');
-    setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);await loadRemote();return;
+    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);await loadRemote();return;
    }
    const localMatch=q.match(/^(?:anubis[, ]*)?(?:please\s+)?open\s+(spotify|chrome|edge|youtube|notepad|calculator|file explorer|explorer|vscode|visual studio code)$/i);
    if(localMatch){
@@ -634,12 +646,12 @@ export default function App(){
     const app=raw==='file explorer'?'explorer':raw==='visual studio code'?'vscode':raw;
     await launchLocalApp(app);
     const reply='Certainly. I sent the launch request for '+app+'.';
-    setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
+    await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);speak(reply);return;
    }
    if(!supabase)throw new Error('Supabase is not configured.');
    const {data:{session}}=await supabase.auth.getSession();
    if(!session)throw new Error('Sign in to use ANUBIS.');
-   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{message:q,history:messages.slice(-8)}});
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{message:q,history:messages.slice(-24)}});
    if(error)throw error;
    if(data?.error)throw new Error(data.error);
    if(!data?.reply)throw new Error('ANUBIS returned an empty response.');
