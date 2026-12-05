@@ -14,6 +14,9 @@ export default function MorningBrief({ onSpeak }: Props) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("Daily preparation · 07:00 Asia/Manila");
   const [permission, setPermission] = useState(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
+  const [gmail, setGmail] = useState<any>(null);
+  const [gmailBusy, setGmailBusy] = useState(false);
+  const [gmailError, setGmailError] = useState("");
 
   const generate = useCallback(async (notify = true) => {
     if (!supabase || loading) return;
@@ -25,6 +28,7 @@ export default function MorningBrief({ onSpeak }: Props) {
       const saved = data?.brief as BriefRecord | undefined;
       if (!saved) throw new Error("ANUBIS did not return a saved briefing.");
       setRecord(saved);
+      setGmail(saved.briefing_data?.gmail ?? null);
       setNote("Briefing ready · " + fmt(saved.generated_at));
       if (notify && typeof Notification !== "undefined" && Notification.permission === "granted") {
         const key = "anubis-morning-notified-" + saved.briefing_date;
@@ -52,9 +56,16 @@ export default function MorningBrief({ onSpeak }: Props) {
       if (readError) { setError(readError.message); return; }
       if (data) {
         setRecord(data as BriefRecord);
+        setGmail((data as BriefRecord).briefing_data?.gmail ?? null);
         setNote(data.status === "ready" ? "Today's briefing · " + fmt(data.generated_at) : "Scheduled briefing queued · preparing live sources…");
       }
       const manilaTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+      const gmailCallback = new URLSearchParams(window.location.search).get("gmail");
+      if (gmailCallback) {
+        window.history.replaceState({}, "", window.location.pathname);
+        if (gmailCallback === "connected") { setNote("Gmail connected. Refreshing your briefing…"); void generate(false); }
+        else setGmailError("Google connection did not complete (" + gmailCallback + "). Please try again.");
+      }
       if (data && data.status !== "ready") void generate(false);
       else if (!data && manilaTime >= "07:00") void generate(false);
       else if (!data) setNote("Next briefing scheduled for 07:00 Asia/Manila.");
@@ -76,6 +87,32 @@ export default function MorningBrief({ onSpeak }: Props) {
   const articles = useMemo(() => Array.isArray(data.news?.articles) ? data.news.articles : [], [data]);
   const ahbaRows = useMemo(() => Array.isArray(data.ahba?.reports) ? data.ahba.reports : [], [data]);
   const weather = data.weather ?? {};
+
+  const connectGmail = async () => {
+    if (!supabase || gmailBusy) return;
+    setGmailBusy(true); setGmailError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("gmail-oauth", { body: { action: "start" } });
+      if (invokeError) throw invokeError;
+      if (!data?.authUrl) throw new Error(data?.error || "Google authorization URL was not returned.");
+      window.location.assign(data.authUrl);
+    } catch (e) {
+      setGmailError(e instanceof Error ? e.message : "Could not start Gmail connection.");
+      setGmailBusy(false);
+    }
+  };
+
+  const disconnectGmail = async (email: string) => {
+    if (!supabase || !window.confirm("Disconnect " + email + " from ANUBIS?")) return;
+    setGmailBusy(true); setGmailError("");
+    try {
+      const { error: invokeError } = await supabase.functions.invoke("gmail-oauth", { body: { action: "disconnect", email } });
+      if (invokeError) throw invokeError;
+      const { data } = await supabase.functions.invoke("gmail-inbox", { body: {} });
+      setGmail(data ?? { status: "not_connected", accounts: [], messages: [] });
+    } catch (e) { setGmailError(e instanceof Error ? e.message : "Could not disconnect Gmail."); }
+    finally { setGmailBusy(false); }
+  };
 
   const enableNotifications = async () => {
     if (typeof Notification === "undefined") { setPermission("unsupported"); return; }
@@ -122,6 +159,22 @@ export default function MorningBrief({ onSpeak }: Props) {
         <h3>{data.calendar?.status === "connected" ? "Calendar connected" : "Google Calendar not connected"}</h3>
         <p>{data.calendar?.note || "Connect Google Calendar to include today's meetings and appointments."}</p>
         <small>Calendar events are never invented or inferred.</small>
+      </article>
+      <article className="card morning-source-card morning-email-card">
+        <div className="cardhead"><b>GMAIL · IMPORTANT & UNREAD</b><ShieldCheck size={17}/></div>
+        <h3>{(gmail?.accounts || []).length} connected account{(gmail?.accounts || []).length === 1 ? "" : "s"}</h3>
+        <div className="morning-brief-actions">
+          <button className="wideaction" onClick={() => void connectGmail()} disabled={gmailBusy}><ExternalLink size={14}/>{gmailBusy ? "Connecting…" : "Connect Gmail account"}</button>
+        </div>
+        {(gmail?.accounts || []).map((a: any) => <div className="morning-list-row" key={a.email}>
+          <b>{a.email}</b><small>{a.status === "connected" ? (a.unread_important || 0) + " important unread" : a.status.replaceAll("_", " ")}</small>
+          <button className="wideaction" onClick={() => void disconnectGmail(a.email)} disabled={gmailBusy}>Disconnect</button>
+        </div>)}
+        {(gmail?.messages || []).length ? gmail.messages.map((email: any) => <div className="morning-list-row" key={email.account + email.id}>
+          <b>{email.subject}</b><small>{email.from} · {email.account}</small><p>{email.snippet}</p>
+        </div>) : <p>{gmail?.note || "No important unread messages found, or Gmail is not connected."}</p>}
+        <small>Read-only: ANUBIS cannot send, delete, archive, mark read, or modify messages.</small>
+        {gmailError && <small className="formnote morning-error">{gmailError}</small>}
       </article>
       <article className="card morning-source-card">
         <div className="cardhead"><b>TASKS & DEADLINES</b><ListChecks size={17}/></div>
