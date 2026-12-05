@@ -221,6 +221,12 @@ if (!hasSingleInstanceLock) {
   });
   app.on('open-url', (event, url) => { event.preventDefault(); handleDeepLink(url); });
   ipcMain.on('anubis:retry', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(APP_URL); });
+  ipcMain.on('anubis:wake-window', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show(); mainWindow.focus();
+    if (mainWindow.isVisible()) mainWindow.webContents.send('anubis:window-restored');
+  });
   ipcMain.handle('anubis:tts', async (event, payload = {}) => {
     const senderUrl = event.senderFrame?.url || '';
     try {
@@ -256,7 +262,7 @@ if (!hasSingleInstanceLock) {
       title: 'ANUBIS Desktop', backgroundColor: '#070d17', autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
-        nodeIntegration: false, contextIsolation: true, sandbox: true, spellcheck: true
+        nodeIntegration: false, contextIsolation: true, sandbox: true, spellcheck: true, backgroundThrottling: false
       }
     });
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
