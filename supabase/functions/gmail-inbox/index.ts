@@ -36,7 +36,10 @@ Deno.serve(async (req: Request) => {
         body: new URLSearchParams({ client_id: Deno.env.get("GOOGLE_CLIENT_ID")!, client_secret: Deno.env.get("GOOGLE_CLIENT_SECRET")!, refresh_token: refreshToken, grant_type: "refresh_token" }),
       });
       const token = await tokenRes.json();
-      if (!tokenRes.ok || !token.access_token) { accountStatus.push({ email: account.email, status: "reauthorization_required" }); continue; }
+      if (!tokenRes.ok || !token.access_token) {
+        accountStatus.push({ email: account.email, status: "reauthorization_required", http_status: tokenRes.status, error_code: String(token.error || tokenRes.status), reason: String(token.error_description || token.error || "Google refresh-token request failed").slice(0, 180) });
+        continue;
+      }
       const listRes = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?q=is%3Aunread%20is%3Aimportant&maxResults=8", { headers: { Authorization: "Bearer " + token.access_token } });
       const list = await listRes.json();
       if (!listRes.ok) {
@@ -55,7 +58,10 @@ Deno.serve(async (req: Request) => {
       }));
       messages.push(...items.filter(Boolean) as Array<Record<string, unknown>>);
       accountStatus.push({ email: account.email, status: "connected", unread_important: items.filter(Boolean).length });
-    } catch { accountStatus.push({ email: account.email, status: "read_failed" }); }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown account processing error";
+      accountStatus.push({ email: account.email, status: "read_failed", reason: message.slice(0, 180) });
+    }
   }
   return json({ status: "connected", accounts: accountStatus, messages: messages.slice(0, 24), scope: "gmail.readonly" });
 });
