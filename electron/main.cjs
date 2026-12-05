@@ -1,5 +1,6 @@
 'use strict';
 const { app, BrowserWindow, shell, session, ipcMain } = require('electron');
+const http = require('node:http');
 const path = require('node:path');
 const PROTOCOL = 'anubis';
 const DEFAULT_APP_URL = 'https://aarontanofficial.github.io/aarontanofficial-anubis-ai/';
@@ -21,6 +22,85 @@ if (process.platform === 'win32' && process.env.PORTABLE_EXECUTABLE_FILE) {
   app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
 } else {
   app.setAsDefaultProtocolClient(PROTOCOL);
+}
+const LOCAL_TTS_HOST = '127.0.0.1';
+const LOCAL_TTS_PORT = 8765;
+const LOCAL_TTS_ORIGINS = new Set([
+  APP_ORIGIN,
+  'https://aarontanofficial.github.io',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173'
+]);
+let localTtsServer = null;
+function startLocalTtsCompanion() {
+  if (localTtsServer) return;
+  localTtsServer = http.createServer(async (req, res) => {
+    const origin = req.headers.origin || '';
+    const allowed = LOCAL_TTS_ORIGINS.has(origin);
+    if (req.method === 'OPTIONS') {
+      if (!allowed) { res.writeHead(403); res.end(); return; }
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '600',
+        'Vary': 'Origin'
+      });
+      res.end();
+      return;
+    }
+    if (!allowed) { res.writeHead(403, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Origin not allowed.' })); return; }
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    if (req.method === 'GET' && req.url === '/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: true, service: 'anubis-local-tts', engine: 'Pocket TTS', voices: ['paul', 'charles'] }));
+      return;
+    }
+    if (req.method !== 'POST' || req.url !== '/tts') {
+      res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Not found.' })); return;
+    }
+    let raw = '';
+    req.setEncoding('utf8');
+    req.on('data', chunk => {
+      raw += chunk;
+      if (raw.length > 20000) { res.writeHead(413); res.end(); req.destroy(); }
+    });
+    req.on('end', async () => {
+      let payload;
+      try { payload = JSON.parse(raw || '{}'); }
+      catch { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Invalid JSON.' })); return; }
+      const text = typeof payload.text === 'string' ? payload.text.trim() : '';
+      const voice = payload.voice === 'charles' ? 'charles' : 'paul';
+      if (!text || text.length > 8000) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Speech text must contain 1–8,000 characters.' }));
+        return;
+      }
+      try {
+        const form = new FormData();
+        form.append('text', text);
+        form.append('voice_url', voice);
+        const upstream = await fetch('http://127.0.0.1:8000/tts', { method: 'POST', body: form, signal: AbortSignal.timeout(120000) });
+        if (!upstream.ok) {
+          const detail = await upstream.text().catch(() => '');
+          res.writeHead(502, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Pocket TTS returned HTTP ' + upstream.status + (detail ? ': ' + detail.slice(0, 240) : '.') }));
+          return;
+        }
+        const audio = Buffer.from(await upstream.arrayBuffer());
+        res.writeHead(200, { 'Content-Type': upstream.headers.get('content-type') || 'audio/wav', 'Content-Length': audio.length, 'Cache-Control': 'no-store', 'X-ANUBIS-Voice': voice });
+        res.end(audio);
+      } catch (error) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Pocket TTS is not running at 127.0.0.1:8000. Start pocket-tts.exe serve and retry.' }));
+      }
+    });
+  });
+  localTtsServer.on('error', error => console.error('[ANUBIS local TTS]', error.message));
+  localTtsServer.listen(LOCAL_TTS_PORT, LOCAL_TTS_HOST);
 }
 function authTargetFromDeepLink(rawUrl) {
   try {
@@ -126,6 +206,7 @@ if (!hasSingleInstanceLock) {
     void mainWindow.loadURL(target);
   }
   app.whenReady().then(() => {
+    startLocalTtsCompanion();
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
       let requesterOrigin = '';
       try { requesterOrigin = new URL(details.requestingUrl || webContents.getURL()).origin; }
@@ -144,6 +225,6 @@ if (!hasSingleInstanceLock) {
     createWindow();
   });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', () => { quitting = true; if (localTtsServer) localTtsServer.close(); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin' || quitting) app.quit(); });
 }
