@@ -29,7 +29,7 @@ export default function MorningBrief({ onSpeak }: Props) {
       if (notify && typeof Notification !== "undefined" && Notification.permission === "granted") {
         const key = "anubis-morning-notified-" + saved.briefing_date;
         if (localStorage.getItem(key) !== saved.id) {
-          new Notification("ANUBIS Morning Brief is ready", { body: "Your detailed briefing is ready. Open ANUBIS to listen.", icon: "/aarontanofficial-anubis-ai/anubis-icon.jpg", tag: "anubis-morning-" + saved.briefing_date });
+          void navigator.serviceWorker.ready.then(reg => reg.showNotification("ANUBIS Morning Brief is ready", { body: "Your detailed briefing is ready. Open ANUBIS to listen.", icon: "/aarontanofficial-anubis-ai/anubis-icon.jpg", tag: "anubis-morning-" + saved.briefing_date, data: { url: "/aarontanofficial-anubis-ai/?brief=1" } }));
           localStorage.setItem(key, saved.id);
         }
       }
@@ -61,7 +61,7 @@ export default function MorningBrief({ onSpeak }: Props) {
       else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         const key = "anubis-morning-notified-" + data.briefing_date;
         if (localStorage.getItem(key) !== data.id) {
-          new Notification("ANUBIS Morning Brief is ready", { body: "Your detailed briefing is ready. Open ANUBIS to listen.", icon: "/aarontanofficial-anubis-ai/anubis-icon.jpg", tag: "anubis-morning-" + data.briefing_date });
+          void navigator.serviceWorker.ready.then(reg => reg.showNotification("ANUBIS Morning Brief is ready", { body: "Your detailed briefing is ready. Open ANUBIS to listen.", icon: "/aarontanofficial-anubis-ai/anubis-icon.jpg", tag: "anubis-morning-" + data.briefing_date, data: { url: "/aarontanofficial-anubis-ai/?brief=1" } }));
           localStorage.setItem(key, data.id);
         }
       }
