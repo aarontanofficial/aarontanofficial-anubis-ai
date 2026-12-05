@@ -167,7 +167,7 @@ export default function MorningBrief({ onSpeak }: Props) {
           <button className="wideaction" onClick={() => void connectGmail()} disabled={gmailBusy}><ExternalLink size={14}/>{gmailBusy ? "Connecting…" : "Connect Gmail account"}</button>
         </div>
         {(gmail?.accounts || []).map((a: any) => <div className="morning-list-row" key={a.email}>
-          <b>{a.email}</b><small>{a.status === "connected" ? (a.unread_important || 0) + " important unread" : a.status.replaceAll("_", " ")}</small>
+          <b>{a.email}</b><small>{a.status === "connected" ? (a.unread_important || 0) + " important unread" : a.status.replace(/_/g, " ")}</small>
           <button className="wideaction" onClick={() => void disconnectGmail(a.email)} disabled={gmailBusy}>Disconnect</button>
         </div>)}
         {(gmail?.messages || []).length ? gmail.messages.map((email: any) => <div className="morning-list-row" key={email.account + email.id}>
