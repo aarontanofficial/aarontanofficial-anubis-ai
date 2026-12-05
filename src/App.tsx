@@ -391,16 +391,17 @@ export default function App(){
   return ()=>{data.subscription.unsubscribe();window.clearInterval(remoteTimer);};
  },[]);
  useEffect(()=>{
-  if(!authUser||!supabase)return;
+  const client=supabase;
+  if(!authUser||!client)return;
   let active=true;
   const checkMorningBrief=async()=>{
    try{
     const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const {data:queued,error}=await supabase.from('morning_briefs').select('id,status,briefing_date').eq('briefing_date',day).maybeSingle();
+    const {data:queued,error}=await client.from('morning_briefs').select('id,status,briefing_date').eq('briefing_date',day).maybeSingle();
     if(error||!active||!queued)return;
     if(queued.status==='queued'){
      const city=localStorage.getItem('anubis-morning-city')||'Quezon City, Philippines';
-     const {data,error:invokeError}=await supabase.functions.invoke('morning-brief',{body:{city}});
+     const {data,error:invokeError}=await client.functions.invoke('morning-brief',{body:{city}});
      if(invokeError||data?.error||!active)return;
      const id=data?.brief?.id;
      if(id&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
