@@ -527,15 +527,22 @@ export default function App(){
   const desktop=(window as any).anubisDesktop;
   if(desktop?.synthesizeSpeech){
    try{
+    let activeLocalVoice='paul';
     setNeuralVoiceStatus('Generating locally · Pocket TTS · Paul');
-    const result=await desktop.synthesizeSpeech(spoken,'paul');
+    let result:any;
+    try{result=await desktop.synthesizeSpeech(spoken,'paul');}
+    catch(primaryError){
+     activeLocalVoice='charles';
+     setNeuralVoiceStatus('Paul unavailable · trying backup voice Charles');
+     result=await desktop.synthesizeSpeech(spoken,'charles');
+    }
     if(!result?.audioBase64)throw new Error('Pocket TTS returned no audio.');
     const binary=atob(result.audioBase64);const bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
     const url=URL.createObjectURL(new Blob([bytes],{type:result.mimeType||'audio/wav'}));neuralAudioUrlRef.current=url;
     const audio=new Audio(url);neuralAudioRef.current=audio;
-    audio.onplay=()=>{setSpeaking(true);setNeuralVoiceStatus('Speaking locally · Pocket TTS · Paul');};
-    audio.onended=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;setNeuralVoiceStatus('Ready · Pocket TTS · Paul');finish();};
+    audio.onplay=()=>{setSpeaking(true);setNeuralVoiceStatus('Speaking locally · Pocket TTS · '+(activeLocalVoice==='charles'?'Charles':'Paul'));};
+    audio.onended=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;setNeuralVoiceStatus('Ready · Pocket TTS · '+(activeLocalVoice==='charles'?'Charles':'Paul'));finish();};
     audio.onerror=()=>{URL.revokeObjectURL(url);neuralAudioUrlRef.current=null;neuralAudioRef.current=null;setNeuralVoiceStatus('Local speech playback failed · text remains available');finish();};
     await audio.play();return;
    }catch(error){
