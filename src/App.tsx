@@ -231,7 +231,7 @@ function MeetingAssistant(){
    const {data:{session}}=await supabase.auth.getSession();if(!session)throw new Error('Sign in to ANUBIS first.');
    const form=new FormData();
    form.append('file',audioFile,audioFile.name);
-   form.append('prompt','This is a meeting recording. Speakers may use English, Filipino, or Taglish. Preserve names, technical terms, and the original language. Do not translate.');
+   form.append('prompt','This is a Philippines-based meeting. Speakers may use English with a Filipino accent, Filipino/Tagalog, or Taglish. Preserve code-switching, names, technical terms, and the original language. Do not translate or misclassify speech as Spanish.');
    const {data,error}=await supabase.functions.invoke('anubis-transcribe',{body:form});
    if(error)throw error;if(data?.error)throw new Error(data.error);
    const text=String(data?.text??'').trim();
@@ -733,12 +733,14 @@ export default function App(){
      const {data:{session}}=await supabase.auth.getSession();
      if(!session)throw new Error('Please sign in to ANUBIS first.');
      const form=new FormData();form.append('file',file,file.name);
-     form.append('prompt','Transcribe this short voice command in English, Filipino, or Taglish. Preserve the speaker’s words and names. Return only the words spoken.');
+     form.append('prompt','The speaker is Filipino and may speak English with a Filipino accent, Filipino/Tagalog, or naturally mixed Taglish. Transcribe the words in the original language. Preserve code-switching, names, and English technical terms. Do not translate. Do not output Spanish unless Spanish is clearly spoken.');
      const {data,error}=await supabase.functions.invoke('anubis-transcribe',{body:form});
      if(error)throw error;if(data?.error)throw new Error(data.error);
      const spoken=String(data?.text??'').trim();
      if(!spoken)throw new Error('I could not detect speech. Please try again.');
-     setVoiceTranscript(spoken);await send(spoken);
+     const detectedLanguage=String(data?.language??'').trim();
+     setVoiceTranscript((detectedLanguage?'Detected language: '+detectedLanguage+' · ':'')+spoken);
+     await send(spoken);
     }catch(e){setVoiceTranscript('Voice transcription failed: '+(e instanceof Error?e.message:'Please try again.'));}
     finally{setVoiceTranscribing(false);}
    };
@@ -752,7 +754,7 @@ export default function App(){
   const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
   if(isIOS||!SR){setVoiceOpen(true);void startVoiceRecording();return;}
   try{
-   const r=new SR();recognition.current=r;r.lang='en-GB';r.interimResults=false;r.continuous=false;
+   const r=new SR();recognition.current=r;r.lang='en-PH';r.interimResults=false;r.continuous=false;
    r.onresult=(e:any)=>{
     const spoken=(e.results?.[0]?.[0]?.transcript??'').trim();
     const normalized=spoken.toLowerCase().replace(/[^a-z\\s]/g,' ').replace(/\\s+/g,' ').trim();
