@@ -1,0 +1,11 @@
+name = "anubis-backup-api"
+main = "src/index.js"
+compatibility_date = "2026-12-07"
+
+[[d1_databases]]
+binding = "ANUBIS_BACKUP_DB"
+database_name = "anubis-backup"
+database_id = "314e8327-15db-4a8c-b763-b808bd4cfbba"
+
+[vars]
+SERVICE_NAME = "ANUBIS Backup Metadata API"
