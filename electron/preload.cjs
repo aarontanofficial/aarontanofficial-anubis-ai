@@ -5,5 +5,8 @@ contextBridge.exposeInMainWorld('anubisDesktop', Object.freeze({
   platform: process.platform,
   retry: () => ipcRenderer.send('anubis:retry'),
   wakeWindow: () => ipcRenderer.send('anubis:wake-window'),
-  synthesizeSpeech: (text, voice = 'paul') => ipcRenderer.invoke('anubis:tts', { text, voice })
+  synthesizeSpeech: (text, voice = 'paul') => ipcRenderer.invoke('anubis:tts', { text, voice }),
+  getComputerStatus: () => ipcRenderer.invoke('anubis:computer-status'),
+  pairComputer: (code) => ipcRenderer.invoke('anubis:pair-computer', code),
+  closeComputerSetup: () => ipcRenderer.send('anubis:close-computer-setup')
 }));

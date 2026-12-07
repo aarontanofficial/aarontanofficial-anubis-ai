@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const COMPUTER_AGENT_RESOURCE = 'computer/ANUBIS-Agent.exe';
 const PROTOCOL = 'anubis';
 const DEFAULT_APP_URL = 'https://aarontanofficial.github.io/aarontanofficial-anubis-ai/';
 const configuredUrl = process.env.ANUBIS_DEV_SERVER_URL || process.env.ANUBIS_APP_URL || DEFAULT_APP_URL;
@@ -14,6 +15,8 @@ appUrl.searchParams.set('desktop', '1');
 const APP_URL = appUrl.toString();
 const APP_ORIGIN = appUrl.origin;
 let mainWindow = null;
+let setupWindow = null;
+let computerAgentProcess = null;
 let pendingAuthTarget = null;
 let quitting = false;
 app.setName('ANUBIS Desktop');
@@ -221,6 +224,39 @@ if (!hasSingleInstanceLock) {
   });
   app.on('open-url', (event, url) => { event.preventDefault(); handleDeepLink(url); });
   ipcMain.on('anubis:retry', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(APP_URL); });
+  ipcMain.handle('anubis:computer-status', async (event) => {
+    if (!setupWindow || event.sender !== setupWindow.webContents) throw new Error('Computer setup request rejected.');
+    const configPath = path.join(app.getPath('appData'), 'ANUBIS', 'remote-device.json');
+    const paired = fs.existsSync(configPath);
+    return { paired, running: !!computerAgentProcess && !computerAgentProcess.killed, agentAvailable: fs.existsSync(path.join(process.resourcesPath || '', COMPUTER_AGENT_RESOURCE)) || fs.existsSync(path.join(__dirname, '..', 'desktop-runtime', 'ANUBIS-Agent.exe')) };
+  });
+  ipcMain.handle('anubis:pair-computer', async (event, rawCode) => {
+    if (!setupWindow || event.sender !== setupWindow.webContents) throw new Error('Computer setup request rejected.');
+    if (process.platform !== 'win32') throw new Error('The computer bridge is available on Windows only.');
+    const code = typeof rawCode === 'string' ? rawCode.trim() : '';
+    if (!/^[A-Z0-9-]{4,24}$/i.test(code)) throw new Error('Enter the one-time pairing code shown in ANUBIS Settings.');
+    if (computerAgentProcess && !computerAgentProcess.killed) throw new Error('The ANUBIS computer bridge is already running.');
+    const bundled = path.join(process.resourcesPath || '', COMPUTER_AGENT_RESOURCE);
+    const development = path.join(__dirname, '..', 'desktop-runtime', 'ANUBIS-Agent.exe');
+    const executable = fs.existsSync(bundled) ? bundled : development;
+    if (!fs.existsSync(executable)) throw new Error('The ANUBIS computer bridge is missing from this Desktop build. Rebuild the portable app.');
+    return await new Promise((resolve, reject) => {
+      let settled = false;
+      let errorText = '';
+      const child = spawn(executable, ['--pair', code], { cwd: path.dirname(executable), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      computerAgentProcess = child;
+      const finish = (error) => { if (settled) return; settled = true; clearTimeout(timer); if (error) { computerAgentProcess = null; try { child.kill(); } catch {} reject(error); } else resolve({ paired: true, running: true }); };
+      const timer = setTimeout(() => finish(new Error(errorText || 'Pairing timed out. Generate a fresh one-time code and try again.')), 30000);
+      child.once('error', error => finish(new Error('Could not start the ANUBIS computer bridge: ' + error.message)));
+      child.once('exit', (code, signal) => { if (!settled) finish(new Error(errorText || 'The computer bridge exited before pairing completed (' + (code ?? signal ?? 'unknown') + ').')); else if (computerAgentProcess === child) computerAgentProcess = null; });
+      child.stdout.on('data', chunk => {
+        const output = String(chunk);
+        if (output.includes('ANUBIS paired this Windows PC successfully.')) finish(null);
+      });
+      child.stderr.on('data', chunk => { errorText = (errorText + String(chunk)).slice(-1200); });
+    });
+  });
+  ipcMain.on('anubis:close-computer-setup', (event) => { if (setupWindow && event.sender === setupWindow.webContents) setupWindow.close(); });
   ipcMain.on('anubis:wake-window', () => {
     if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -256,6 +292,40 @@ if (!hasSingleInstanceLock) {
     const audio = Buffer.from(await response.arrayBuffer());
     return { audioBase64: audio.toString('base64'), mimeType: response.headers.get('content-type') || 'audio/wav', voice };
   });
+  function openComputerSetup() {
+    if (setupWindow && !setupWindow.isDestroyed()) { setupWindow.focus(); return; }
+    setupWindow = new BrowserWindow({ width: 590, height: 690, minWidth: 520, minHeight: 620, parent: mainWindow, modal: true, resizable: true, show: false, title: 'Connect this computer · ANUBIS', backgroundColor: '#f4f6f8', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true } });
+    setupWindow.setMenuBarVisibility(false);
+    setupWindow.once('ready-to-show', () => setupWindow && setupWindow.show());
+    setupWindow.on('closed', () => { setupWindow = null; });
+    void setupWindow.loadFile(path.join(__dirname, 'computer-setup.html'));
+  }
+  function computerBridgeListening(timeout = 350) {
+    return new Promise(resolve => {
+      const socket = net.createConnection({ host: '127.0.0.1', port: 17840 });
+      const finish = value => { socket.destroy(); resolve(value); };
+      socket.setTimeout(timeout);
+      socket.once('connect', () => finish(true));
+      socket.once('timeout', () => finish(false));
+      socket.once('error', () => finish(false));
+    });
+  }
+  async function startComputerAgent() {
+    if (process.platform !== 'win32' || (computerAgentProcess && !computerAgentProcess.killed)) return;
+    // Reuse an already-running standalone agent instead of creating a duplicate poller.
+    if (await computerBridgeListening()) { console.info('[ANUBIS Computer Bridge] Existing local bridge detected.'); return; }
+    const bundled = path.join(process.resourcesPath || '', COMPUTER_AGENT_RESOURCE);
+    const development = path.join(__dirname, '..', 'desktop-runtime', 'ANUBIS-Agent.exe');
+    const executable = fs.existsSync(bundled) ? bundled : development;
+    const configPath = path.join(app.getPath('appData'), 'ANUBIS', 'remote-device.json');
+    if (!fs.existsSync(configPath) || !fs.existsSync(executable)) return;
+    try {
+      computerAgentProcess = spawn(executable, [], { cwd: path.dirname(executable), windowsHide: true, detached: false, stdio: 'ignore' });
+      computerAgentProcess.once('error', error => { console.error('[ANUBIS Computer Bridge] Startup failed:', error.message); computerAgentProcess = null; });
+      computerAgentProcess.once('exit', () => { computerAgentProcess = null; });
+      console.info('[ANUBIS Computer Bridge] Started for this Windows user.');
+    } catch (error) { console.error('[ANUBIS Computer Bridge] Startup failed:', error.message); computerAgentProcess = null; }
+  }
   function createWindow() {
     mainWindow = new BrowserWindow({
       width: 1540, height: 960, minWidth: 1160, minHeight: 720, show: false,
@@ -285,7 +355,7 @@ if (!hasSingleInstanceLock) {
       if (!isMainFrame || errorCode === -3) return;
       mainWindow?.loadFile(path.join(__dirname, 'offline.html'));
     });
-    mainWindow.once('ready-to-show', () => { mainWindow.maximize(); mainWindow.show(); });
+    mainWindow.once('ready-to-show', () => { mainWindow.maximize(); mainWindow.show(); const configPath = path.join(app.getPath('appData'), 'ANUBIS', 'remote-device.json'); if (fs.existsSync(configPath)) startComputerAgent(); else openComputerSetup(); });
     mainWindow.on('closed', () => { mainWindow = null; });
     const target = pendingAuthTarget || APP_URL;
     pendingAuthTarget = null;
@@ -312,6 +382,6 @@ if (!hasSingleInstanceLock) {
     createWindow();
   });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-  app.on('before-quit', () => { quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); });
+  app.on('before-quit', () => { quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); if (computerAgentProcess && !computerAgentProcess.killed) { try { computerAgentProcess.kill(); } catch {} computerAgentProcess = null; } });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin' || quitting) app.quit(); });
 }

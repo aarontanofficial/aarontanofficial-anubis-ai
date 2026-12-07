@@ -1,13 +1,15 @@
 name: Build ANUBIS Portable Windows Desktop
 on:
   push:
-    branches: [main]
+    branches: [main, feat/windows-desktop-command-center-setup]
     paths:
       - "electron/**"
       - "src/**"
       - "package.json"
       - "vite.config.ts"
       - ".github/workflows/windows-desktop.yml"
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,6 +30,17 @@ jobs:
           if (-not $runtime) { throw "Pocket TTS executable was not found in the official release archive." }
           New-Item -ItemType Directory -Path "voice-runtime" -Force | Out-Null
           Copy-Item $runtime.FullName "voice-runtime/pocket-tts.exe" -Force
+      - name: Set up Go for the built-in computer bridge
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+      - name: Build bundled ANUBIS computer bridge
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "desktop-runtime" -Force | Out-Null
+          Push-Location windows-agent
+          go build -trimpath -ldflags="-s -w" -o ../desktop-runtime/ANUBIS-Agent.exe .
+          Pop-Location
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
