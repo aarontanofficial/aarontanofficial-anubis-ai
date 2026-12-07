@@ -186,13 +186,13 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.setClearColor(0x000000,0);
   host.appendChild(renderer.domElement);
+  const desktopSkin=document.documentElement.classList.contains('anubis-desktop-app');
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(34,(host.clientWidth||360)/(host.clientHeight||300),.1,100);
   camera.position.set(0,.15,7.8);
   scene.add(new THREE.HemisphereLight(desktopSkin?0xd8f2ff:0xffb0b8,0x061324,2.1));
   const key=new THREE.PointLight(desktopSkin?0x20bfff:0xff3048,34,12);key.position.set(3,3,4);scene.add(key);
   const rim=new THREE.PointLight(desktopSkin?0x1b5ca0:0x8e1428,25,10);rim.position.set(-3,1,-2);scene.add(rim);
-  const desktopSkin=document.documentElement.classList.contains('anubis-desktop-app');
   const gold=new THREE.MeshStandardMaterial({color:desktopSkin?0x10233b:0x3a111a,metalness:.82,roughness:.24});
   const dark=new THREE.MeshStandardMaterial({color:desktopSkin?0x050d18:0x10090d,metalness:.88,roughness:.2});
   const blue=new THREE.MeshStandardMaterial({color:desktopSkin?0x15538a:0x7c1c2b,metalness:.82,roughness:.2});
