@@ -118,7 +118,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
    ctx.fillText(line,36,y);
    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false}));
-   sprite.scale.set(3.55,1.18,1);return sprite;
+   sprite.scale.set(5.0,1.67,1);return sprite;
   };
   const clearBubble=()=>{if(conversations.bubble){scene.remove(conversations.bubble);const m=conversations.bubble.material as THREE.SpriteMaterial;m.map?.dispose();m.dispose();conversations.bubble=null;}};
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let hovered:string|null=null;
