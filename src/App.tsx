@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, Globe, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
+import { ArrowUp, Camera, CameraOff, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, Globe, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
 import { supabase, isConfigured, hasMagicLinkCallback } from './lib/supabase';
 import * as THREE from 'three';
 import MorningBrief from './MorningBrief';
@@ -447,6 +447,31 @@ export default function App(){
  const messagesContainer=useRef<HTMLDivElement>(null);
  const stickToLatest=useRef(true);
  const recognition=useRef<any>(null);
+ const [cameraOpen,setCameraOpen]=useState(false);
+ const [cameraBusy,setCameraBusy]=useState(false);
+ const [cameraError,setCameraError]=useState('');
+ const [cameraStream,setCameraStream]=useState<MediaStream|null>(null);
+ const cameraVideo=useRef<HTMLVideoElement|null>(null);
+ useEffect(()=>{if(cameraVideo.current)cameraVideo.current.srcObject=cameraStream;},[cameraStream]);
+ useEffect(()=>()=>{cameraStream?.getTracks().forEach(track=>track.stop());},[cameraStream]);
+ const closeCamera=()=>{
+  cameraStream?.getTracks().forEach(track=>track.stop());
+  setCameraStream(null);setCameraOpen(false);setCameraBusy(false);setCameraError('');
+ };
+ const openCamera=async()=>{
+  if(cameraStream){setCameraOpen(true);return;}
+  setCameraError('');
+  if(!window.isSecureContext){setCameraError('Camera access requires the secure HTTPS ANUBIS website or ANUBIS Desktop.');setCameraOpen(true);return;}
+  if(!navigator.mediaDevices?.getUserMedia){setCameraError('This browser does not provide camera access. Try the latest Safari, Edge or Chrome.');setCameraOpen(true);return;}
+  setCameraOpen(true);setCameraBusy(true);
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
+   setCameraStream(stream);
+   setCameraError('');
+  }catch(error){
+   setCameraError(error instanceof Error?error.message:'Camera permission was not granted. Check your browser or Windows camera privacy settings.');
+  }finally{setCameraBusy(false);}
+ };
 
 
  const loadAhbaReport=async()=>{
