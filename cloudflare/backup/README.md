@@ -25,8 +25,9 @@ This directory contains the Cloudflare D1 metadata schema, the read-only Workers
 - The encrypted Supabase public-schema backup workflow has completed its first successful run.
 - The archive uses scrypt key derivation and AES-256-GCM authenticated encryption.
 - The workflow decrypts the archive in the runner and byte-compares it with the original SQL before publishing.
-- A separate manual-only restore drill is defined at [anubis-restore-drill.yml](../../.github/workflows/anubis-restore-drill.yml). It restores into an ephemeral PostgreSQL service inside GitHub Actions, never into the live Supabase project.
-- A successful encryption/decryption round trip is **not** the same as a successful database restore. The restore drill remains pending until its workflow completes successfully.
+- A separate restore drill is defined at [anubis-restore-drill.yml](../../.github/workflows/anubis-restore-drill.yml). It restores into an ephemeral PostgreSQL service inside GitHub Actions, never into the live Supabase project.
+- The first restore drill passed on 7 December 2026: 9 public tables, 13 RLS policies, 9 RLS-enabled tables, and 12 foreign-key constraints restored successfully. See [run #4](https://github.com/aarontanofficial/aarontanofficial-anubis-ai/actions/runs/47748379548).
+- This proves recovery of the selected public-schema archive tested. Future daily archives are not automatically restored; rerun the manual drill after important backup changes.
 
 ## Files
 
