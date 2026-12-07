@@ -972,3 +972,60 @@ footer{border-color:var(--anubis-line)!important;color:var(--anubis-muted)!impor
 .project-remove{color:#b42318!important;border:1px solid #e6b8b4!important;background:#fff8f7!important;padding:7px 10px!important;border-radius:8px!important}
 .project-remove:disabled{opacity:.5}
 @media(max-width:560px){.project-manage-row{align-items:flex-start;flex-direction:column}.project-manage-actions{width:100%;justify-content:flex-end}.projects-page .card{padding:14px}}
+
+
+/* ANUBIS miniature world: warm apartment, project observatory and local weather */
+.office3d-world{width:100%;max-width:1600px;margin:0 auto;color:#e9f2f7}
+.office3d-worldbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:12px 16px;border:1px solid #d8c9b2;border-radius:13px;background:linear-gradient(110deg,#fff8ed,#e9f2f3);color:#24384a;box-shadow:0 5px 18px #27384a12}
+.office3d-worldbar>div:first-child{display:flex;flex-direction:column;gap:4px}
+.office3d-worldbar b{font-size:10px;letter-spacing:1.7px;color:#385b6c}
+.office3d-worldbar span{font-size:10px;color:#657b83}
+.office3d-worldbar-actions{display:flex;align-items:center;gap:10px}
+.office3d-worldbar-actions button{padding:7px 10px;border:1px solid #c6d2d1;border-radius:8px;background:#fff;color:#3a6675;font-size:9px;cursor:pointer}
+.office3d-worldbar-actions button:disabled{opacity:.5}
+.office3d-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,350px);gap:14px;min-width:0;width:100%;color:#e8f3fb}
+.office3d-scene-panel{position:relative;display:flex;flex-direction:column;min-width:0;min-height:540px;overflow:hidden;border:1px solid #c7b99f;border-radius:17px;background:linear-gradient(145deg,#f2e5d2,#d9e8e8);box-shadow:0 18px 48px #0002}
+.office3d-topline{height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:space-between;padding:0 17px;border-bottom:1px solid #d4c4ab;color:#5c6f72;background:#fff9edc9;font-size:9px;font-weight:800;letter-spacing:1.5px}
+.office3d-topline b{display:flex;align-items:center;gap:7px;color:#39836a;font-size:8px}
+.office3d-topline i{width:7px;height:7px;border-radius:50%;background:#40b98a;box-shadow:0 0 10px #40b98a}
+.office3d-canvas{position:relative;flex:1;min-height:360px;overflow:hidden;touch-action:pan-y}
+.office3d-canvas canvas{display:block;width:100%;height:100%;outline:none}
+.office3d-floor-label{position:absolute;left:18px;bottom:115px;padding:7px 10px;border:1px solid #d6c7ad;border-radius:7px;background:#fff8e8e8;color:#6b6a59;font-size:8px;font-weight:800;letter-spacing:1.1px;pointer-events:none}
+.office3d-agent-strip{display:flex;flex-wrap:wrap;gap:7px;padding:11px 13px;border-top:1px solid #d4c4ab;background:#fff8ed}
+.office3d-agent-strip button{display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #d8cbb8;border-radius:8px;background:#fff;color:#52616a;font-size:9px;cursor:pointer}
+.office3d-agent-strip button.active{border-color:#6daac0;background:#eaf5f5;color:#23485c;box-shadow:0 0 0 1px #6daac022}
+.office3d-agent-strip button span{width:8px;height:8px;border-radius:50%}
+.office3d-project-shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;padding:10px 13px 13px;border-top:1px solid #e0d2bd;background:#f8efe1}
+.office3d-project-shelf>b{grid-column:1/-1;color:#78664d;font-size:8px;letter-spacing:1.3px}
+.office3d-project-shelf>a{min-width:0;display:flex;align-items:center;gap:7px;padding:7px 8px;border:1px solid #e2d5c3;border-radius:7px;background:#fffaf2;color:#4c5e65;text-decoration:none}
+.office3d-project-shelf>a.selected{border-color:#66a8c2;background:#edf7f7}
+.office3d-project-shelf>a i{width:7px;height:7px;flex:none;border-radius:50%;background:#6cb58c;box-shadow:0 0 6px #6cb58c88}
+.office3d-project-shelf>a span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:700}
+.office3d-project-shelf>a small{color:#83918b;font-size:7px}
+.office3d-project-shelf>small{color:#78827d;font-size:9px}
+.office3d-chat{display:flex;flex-direction:column;min-height:540px;min-width:0;overflow:hidden;border:1px solid #294a65;border-radius:15px;background:linear-gradient(180deg,#101f30,#091522);box-shadow:0 14px 38px #0002}
+.office3d-chat>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px;border-bottom:1px solid #294056}
+.office3d-chat>header small{color:#78afd2;font-size:8px;font-weight:800;letter-spacing:1.2px}
+.office3d-chat>header h3{margin:5px 0 0;color:#f0f7fc;font-size:15px}
+.office3d-chat>header>span{padding:6px 8px;border:1px solid #315947;border-radius:20px;background:#10271f;color:#9de4be;font-size:8px;font-weight:800}
+.office3d-chat>header>span.working{border-color:#705d32;background:#302719;color:#ffd28a}
+.office3d-chat-log{flex:1;min-height:100px;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:10px}
+.office3d-message{padding:11px;border:1px solid #294057;border-radius:10px;background:#14263a;color:#dce9f2}
+.office3d-message b{color:#8fd0f3;font-size:9px;letter-spacing:.5px}
+.office3d-message p{margin:6px 0 0;color:#b7c8d7;font-size:10px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.office3d-message.system{background:#0d1b2a}
+.office3d-message.result{border-color:#37664f;background:#10251f}
+.office3d-message.result b{color:#9be2b9}
+.office3d-compose{display:flex;flex-direction:column;gap:8px;padding:13px;border-top:1px solid #294056;background:#0b1826}
+.office3d-compose label{color:#8daec7;font-size:8px;font-weight:800;letter-spacing:1.1px}
+.office3d-compose textarea,.office3d-compose select{width:100%;resize:vertical;min-height:40px;padding:10px;border:1px solid #2b4862;border-radius:8px;outline:none;background:#07121e;color:#e8f3fb;font:inherit;font-size:10px;line-height:1.5}
+.office3d-compose textarea{min-height:66px;max-height:120px}
+.office3d-compose textarea.source{min-height:56px}
+.office3d-compose textarea:focus,.office3d-compose select:focus{border-color:#55b6e9;box-shadow:0 0 0 2px #55b6e922}
+.office3d-compose button{padding:11px;border:1px solid #388bc1;border-radius:8px;background:linear-gradient(120deg,#176ba8,#174d7d);color:white;font-size:10px;font-weight:800;letter-spacing:.5px;cursor:pointer}
+.office3d-compose button:disabled{opacity:.45;cursor:not-allowed}
+.office3d-compose small{color:#829eb5;font-size:8px;line-height:1.45}
+@media(max-width:1050px){.office3d-layout{grid-template-columns:minmax(0,1fr) 310px}.office3d-scene-panel,.office3d-chat{min-height:500px}}
+@media(max-width:760px){.office3d-layout{grid-template-columns:minmax(0,1fr);gap:12px}.office3d-scene-panel{min-height:0}.office3d-canvas{height:clamp(280px,72vw,430px);min-height:280px;flex:none}.office3d-chat{min-height:450px}.office3d-floor-label{bottom:154px;left:10px;font-size:7px}.office3d-agent-strip{gap:6px;padding:9px}.office3d-agent-strip button{font-size:8px;padding:8px}.office3d-compose{padding:12px}.office3d-worldbar{align-items:flex-start}.office3d-worldbar b{font-size:8px}.office3d-worldbar span{font-size:8px}.office3d-worldbar-actions{flex-direction:column;align-items:flex-end;gap:5px}.office3d-project-shelf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.office3d-topline{padding:0 10px;font-size:8px}.office3d-agent-strip button{font-size:7px;padding:7px}.office3d-canvas{height:290px}.office3d-project-shelf{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.office3d-canvas canvas{animation:none}}
