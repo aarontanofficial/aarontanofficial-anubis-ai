@@ -189,14 +189,15 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(34,(host.clientWidth||360)/(host.clientHeight||300),.1,100);
   camera.position.set(0,.15,7.8);
-  scene.add(new THREE.HemisphereLight(0xffb0b8,0x061324,2.1));
-  const key=new THREE.PointLight(0xff3048,34,12);key.position.set(3,3,4);scene.add(key);
-  const rim=new THREE.PointLight(0x8e1428,25,10);rim.position.set(-3,1,-2);scene.add(rim);
-  const gold=new THREE.MeshStandardMaterial({color:0x3a111a,metalness:.82,roughness:.24});
-  const dark=new THREE.MeshStandardMaterial({color:0x10090d,metalness:.88,roughness:.2});
-  const blue=new THREE.MeshStandardMaterial({color:0x7c1c2b,metalness:.72,roughness:.22});
-  const glow=new THREE.MeshStandardMaterial({color:0xffa2ac,emissive:0xff263b,emissiveIntensity:3.8,metalness:.2,roughness:.15});
-  const trim=new THREE.MeshStandardMaterial({color:0xff6675,metalness:.8,roughness:.22,emissive:0x6d0714,emissiveIntensity:.8});
+  scene.add(new THREE.HemisphereLight(desktopSkin?0xd8f2ff:0xffb0b8,0x061324,2.1));
+  const key=new THREE.PointLight(desktopSkin?0x20bfff:0xff3048,34,12);key.position.set(3,3,4);scene.add(key);
+  const rim=new THREE.PointLight(desktopSkin?0x1b5ca0:0x8e1428,25,10);rim.position.set(-3,1,-2);scene.add(rim);
+  const desktopSkin=document.documentElement.classList.contains('anubis-desktop-app');
+  const gold=new THREE.MeshStandardMaterial({color:desktopSkin?0x10233b:0x3a111a,metalness:.82,roughness:.24});
+  const dark=new THREE.MeshStandardMaterial({color:desktopSkin?0x050d18:0x10090d,metalness:.88,roughness:.2});
+  const blue=new THREE.MeshStandardMaterial({color:desktopSkin?0x15538a:0x7c1c2b,metalness:.82,roughness:.2});
+  const glow=new THREE.MeshStandardMaterial({color:desktopSkin?0x9cecff:0xffa2ac,emissive:desktopSkin?0x12bfff:0xff263b,emissiveIntensity:desktopSkin?4.2:3.8,metalness:.2,roughness:.15});
+  const trim=new THREE.MeshStandardMaterial({color:desktopSkin?0xe8bd70:0xff6675,metalness:.86,roughness:.2,emissive:desktopSkin?0x76501a:0x6d0714,emissiveIntensity:.8});
   const make=(geo:THREE.BufferGeometry,mat:THREE.Material,x:number,y:number,z:number,sx=1,sy=1,sz=1)=>{
    const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);return m;
   };
@@ -227,13 +228,13 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
    const cheek=make(new THREE.SphereGeometry(1,20,16),blue,side*.43,.04,.27,.22,.27,.2);head.add(cheek);
   }
   const crest=make(new THREE.BoxGeometry(.09,.48,.1),trim,0,1.08,.39,1,1,1);head.add(crest);
-  const headWire=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),new THREE.MeshBasicMaterial({color:0xff6b78,wireframe:true,transparent:true,opacity:.13}));headWire.position.set(0,.42,0);headWire.scale.set(.684,.847,.534);head.add(headWire);
+  const headWire=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),new THREE.MeshBasicMaterial({color:desktopSkin?0x72d8ff:0xff6b78,wireframe:true,transparent:true,opacity:.13}));headWire.position.set(0,.42,0);headWire.scale.set(.684,.847,.534);head.add(headWire);
   const halo=new THREE.Group();halo.position.y=-.2;figure.add(halo);
-  for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.32+i*.19,.009,6,100),new THREE.MeshBasicMaterial({color:i===1?0xff5263:0xffa0a8,transparent:true,opacity:.5-i*.09}));ring.rotation.x=Math.PI/2+(i*.16);ring.rotation.y=i*.38;halo.add(ring);}
+  for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.32+i*.19,.009,6,100),new THREE.MeshBasicMaterial({color:desktopSkin?(i===1?0x28bfff:0xe6c17b):(i===1?0xff5263:0xffa0a8),transparent:true,opacity:.5-i*.09}));ring.rotation.x=Math.PI/2+(i*.16);ring.rotation.y=i*.38;halo.add(ring);}
   const particlesGeo=new THREE.BufferGeometry();const points:number[]=[];
   for(let i=0;i<95;i++){const a=Math.random()*Math.PI*2,r=1.45+Math.random()*.9;points.push(Math.cos(a)*r,(Math.random()-.5)*3.2,Math.sin(a)*r);}
   particlesGeo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-  const particles=new THREE.Points(particlesGeo,new THREE.PointsMaterial({color:0xff6878,size:.025,transparent:true,opacity:.8}));scene.add(particles);
+  const particles=new THREE.Points(particlesGeo,new THREE.PointsMaterial({color:desktopSkin?0x48cfff:0xff6878,size:.025,transparent:true,opacity:.8}));scene.add(particles);
   const clock=new THREE.Clock();let frame=0;let disposed=false;
   const resize=()=>{if(!host)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};
   const observer=new ResizeObserver(resize);observer.observe(host);
@@ -319,6 +320,7 @@ function MeetingAssistant(){
 }
 
 export default function App(){
+ const desktopMode=typeof document!=='undefined'&&document.documentElement.classList.contains('anubis-desktop-app');
  const [messages,setMessages]=useState<Message[]>(starter);
  const [visualAnswer,setVisualAnswer]=useState('');
  const [visualAnswerOpen,setVisualAnswerOpen]=useState(false);
@@ -1007,7 +1009,24 @@ const addActionRequest=async()=>{
    </div>
   </div>
  </section>:<>
- {activePanel==='overview'?<section className="command-overview">
+ {activePanel==='overview'?(desktopMode?<section className="desktop-os">
+  <div className="desktop-os-topbar"><div className="desktop-os-brand"><span className="desktop-os-mark">A</span><span><b>ANUBIS</b><small>AI OPERATING SYSTEM</small></span></div><div className="desktop-os-greeting"><AudioLines size={25}/><span>Good day, Sir. How can I assist you?</span></div><div className="desktop-os-status"><i/> ONLINE <small>LOCAL VOICE · PAUL</small></div><div className="desktop-os-time"><b>ANUBIS DESKTOP</b><small>PERSONAL COMMAND CENTER</small></div></div>
+  <div className="desktop-os-grid">
+   <aside className="desktop-os-left">
+    <div className="desktop-hud-card"><h3>SYSTEM STATUS</h3><div className="desktop-hud-gauges"><div><span>—</span><b>CPU</b><small>Not connected</small></div><div><span>—</span><b>RAM</b><small>Not connected</small></div><div><span>—</span><b>GPU</b><small>Not connected</small></div></div><p>Hardware telemetry is not exposed by the current desktop bridge.</p></div>
+    <div className="desktop-hud-card"><h3>NETWORK</h3><div className="desktop-network-row"><i className="dot green"/> ANUBIS cloud <b>ONLINE</b></div><div className="desktop-network-row"><i className={'dot '+(isConfigured?'green':'')}/> Supabase <b>{isConfigured?'CONNECTED':'UNAVAILABLE'}</b></div><div className="desktop-network-row"><i className={'dot '+(projects.some(p=>p.source_type==='github')?'green':'')}/> GitHub <b>{projects.some(p=>p.source_type==='github')?'CONNECTED':'NOT CONNECTED'}</b></div></div>
+    <div className="desktop-hud-card desktop-agent-card"><h3>ANUBIS INTELLIGENCE</h3><p>Ask for a project report, office analysis or an action plan. Sensitive changes still require your approval.</p><button onClick={requestReport}><FileText size={15}/> PREPARE REPORT</button></div>
+   </aside>
+   <section className="desktop-os-center"><div className="desktop-os-core-label"><i/> ANUBIS CORE · ONLINE</div><div className="desktop-os-guardian"><AnubisHologram onActivate={()=>{setVoiceOpen(true);startVoice();}}/></div><div className="desktop-os-core-caption">GUARDIAN INTERFACE <span>· READY</span></div></section>
+   <aside className="desktop-os-right">
+    <div className="desktop-hud-card"><h3>ENVIRONMENT</h3><div className="desktop-weather-placeholder"><span>◌</span><div><b>WEATHER NOT CONNECTED</b><small>No weather provider configured</small></div></div></div>
+    <div className="desktop-hud-card"><h3>TODAY'S OVERVIEW</h3><div className="desktop-agenda-row"><CalendarClock size={17}/><div><b>{reminders.length} Saved reminders</b><small>Open Tasks & reminders to review your schedule</small></div></div><div className="desktop-agenda-row"><ShieldCheck size={17}/><div><b>{actions.filter(a=>a.status==='pending'||a.status==='awaiting_approval').length} Pending approvals</b><small>Nothing executes without your approval</small></div></div><div className="desktop-agenda-row"><Github size={17}/><div><b>{projects.length} Connected projects</b><small>GitHub project intelligence</small></div></div></div>
+    <div className="desktop-hud-card"><h3>RECENT PROJECTS</h3>{projects.slice(0,3).map(p=><div className="desktop-project-row" key={p.id}><Github size={14}/><span><b>{p.name}</b><small>{p.status||'Connected'}</small></span></div>)}{!projects.length&&<small>No projects connected yet.</small>}<button className="desktop-hud-link" onClick={()=>setActivePanel('projects')}>OPEN PROJECTS <ArrowUp size={13}/></button></div>
+   </aside>
+  </div>
+  <div className="desktop-os-report"><div className="desktop-report-icon"><BrainCircuit size={27}/></div><div><span>ANUBIS INTELLIGENCE</span><b>Ready to prepare your next report</b><small>Project intelligence · Office Agents · Tasks & reminders</small></div><button onClick={requestReport}>VIEW REPORT OPTIONS <ArrowUp size={14}/></button></div>
+  <div className="desktop-os-dock"><button className="desktop-dock-chat" onClick={()=>{setActivePanel('chat');setVoiceOpen(true);startVoice();}}><Mic size={19}/> ASK ANUBIS <span>Tap to speak</span></button><div className="desktop-dock-wave" aria-hidden="true"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div><button onClick={()=>setActivePanel('projects')}><Github size={18}/> PROJECTS</button><button onClick={()=>setActivePanel('office')}><BrainCircuit size={18}/> OFFICE AGENTS</button><button onClick={()=>setActivePanel('tasks')}><CalendarClock size={18}/> TASKS</button><button onClick={()=>setActivePanel('reports')}><FileText size={18}/> REPORTS</button></div>
+ </section>:<section className="command-overview">
   <div className="command-welcome">
    <div className="command-welcome-copy">
     <span className="command-kicker"><i/> ANUBIS PERSONAL COMMAND CENTER · ONLINE</span>
@@ -1057,7 +1076,7 @@ const addActionRequest=async()=>{
     </div>
    </aside>
   </div>
- </section>:<>
+ </section>):<>
  <section className="metrics"><div className="metric"><span>AGENT STATUS</span><b><i className="dot green"/> Ready</b><small>Authenticated cloud assistant</small></div><div className="metric"><span>REGISTERED PROJECTS</span><b>{projects.length} projects</b><small>GitHub read-only intelligence</small></div><div className="metric"><span>PENDING ACTIONS</span><b>{actions.filter(a=>a.status==='pending'||a.status==='awaiting_approval').length}</b><small>Nothing executes without approval</small></div><div className="metric"><span>AI SERVICE</span><b>Groq</b><small>Server-side API key</small></div></section>
  <section className="anubis-hero"><div className="hero-copy"><div className="eyebrow">YOUR PERSONAL AI OPERATOR</div><h2>At your command. <em>Always ready.</em></h2><p>Talk naturally, ask for project intelligence, or send approved commands to your paired Windows PC.</p><div className="hero-meta"><span><i className="dot green"/> GROQ ONLINE</span><span><i className={'dot '+(remoteDevices.some(d=>!d.revoked_at&&d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000)?'green':'')}/> {remoteDevices.some(d=>!d.revoked_at&&d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000)?'LAPTOP CONNECTED':'LAPTOP STANDBY'}</span></div></div><AnubisHologram onActivate={()=>{setVoiceOpen(true);startVoice();}}/></section>
  <section className="overview-grid">
