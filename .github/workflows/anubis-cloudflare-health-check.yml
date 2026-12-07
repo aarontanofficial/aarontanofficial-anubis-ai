@@ -21,6 +21,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Public, read-only endpoint: no credentials or production writes are sent.
           URL="https://anubis-backup-api.exbyahyah03.workers.dev/health"
           curl --fail --silent --show-error --max-time 20 "$URL" -o "$RUNNER_TEMP/anubis-health.json"
           jq -e '
