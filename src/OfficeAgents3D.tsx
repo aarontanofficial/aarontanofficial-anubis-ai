@@ -46,11 +46,12 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
   const floorMat=mat('#b98b61'), wallMat=new THREE.MeshStandardMaterial({color:'#f2e7d4',roughness:.92,transparent:true,opacity:.42,depthWrite:false}), trim=mat('#9a7655'), wood=mat('#bd9870'), dark=mat('#26384a'), screen= new THREE.MeshStandardMaterial({color:'#173b59',emissive:'#126ba0',emissiveIntensity:.65,roughness:.3}), glass=new THREE.MeshStandardMaterial({color:'#91d7f4',transparent:true,opacity:.36,roughness:.18,metalness:.15});
   const addBox=(w:number,h:number,d:number,material:THREE.Material,x:number,y:number,z:number,parent:THREE.Object3D=scene)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;};
   // Outdoor miniature world: sky, distant hills, garden and weather cues behind the apartment windows.
-  const skyMat=mat(weather.code!==null&&weather.code>=95?'#687d91':weather.code!==null&&weather.code>=51?'#8da9b8': '#9dcbe0');
+  const localHour=new Date().getHours(),isNight=localHour<6||localHour>=19;
+  const skyMat=mat(isNight?'#243b59':weather.code!==null&&weather.code>=95?'#687d91':weather.code!==null&&weather.code>=51?'#8da9b8':'#9dcbe0');
   addBox(13,4.3,.08,skyMat,0,1.45,-4.55);
   const hillMats=[mat('#789b7a'),mat('#91ad80'),mat('#658a70')];
   for(let i=0;i<3;i++){const hill=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),hillMats[i]);hill.scale.set(4.8,1.0,.18);hill.position.set(-3.8+i*3.7,.55+i*.12,-4.42);scene.add(hill);}
-  const sun=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),new THREE.MeshBasicMaterial({color:weather.code!==null&&weather.code>=51?'#d6dce0':'#ffe4a1'}));sun.position.set(4.8,2.75,-4.38);scene.add(sun);
+  const sun=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),new THREE.MeshBasicMaterial({color:isNight?'#dce9f6':weather.code!==null&&weather.code>=51?'#d6dce0':'#ffe4a1'}));sun.position.set(4.8,isNight?2.25:2.75,-4.38);scene.add(sun);
   const clouds:THREE.Group[]=[];for(let i=0;i<5;i++){const cloud=new THREE.Group();cloud.position.set(-4.8+i*2.25,2.55+(i%2)*.38,-4.35);for(let j=0;j<3;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.25+j*.045,10,8),new THREE.MeshBasicMaterial({color:'#f5f4ed',transparent:true,opacity:.82}));puff.position.set((j-1)*.25,j===1?.08:0,0);cloud.add(puff);}scene.add(cloud);cloud.userData.drift=i*.2;clouds.push(cloud);}
   // Raised room platform and warm timber floor.
   addBox(12.5,.34,8.7,mat('#35495b'),0,-.32,0);
