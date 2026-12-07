@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connect this computer · ANUBIS</title>
+<style>
+:root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#17191c;background:#f4f6f8}
+*{box-sizing:border-box}body{margin:0;padding:28px;min-height:100vh;background:radial-gradient(ellipse at 90% 0%,#e7efff 0,transparent 45%),#f4f6f8}
+main{max-width:520px;margin:0 auto}.brand{display:flex;align-items:center;gap:12px;margin-bottom:25px}
+.mark{width:43px;height:43px;border-radius:13px;background:linear-gradient(145deg,#2563eb,#174b3e);display:grid;place-items:center;color:white;font-weight:800;letter-spacing:1px;box-shadow:0 8px 20px #2563eb30}
+.brand b{display:block;letter-spacing:3px;font-size:13px}.brand small{display:block;color:#687482;font-size:9px;letter-spacing:1.7px;margin-top:4px}
+.card{padding:27px;border:1px solid #dfe4ea;border-radius:18px;background:#fff;box-shadow:0 18px 55px #17191c0d}
+.kicker{font-size:9px;font-weight:800;letter-spacing:2px;color:#2563eb}
+h1{font-size:26px;line-height:1.2;letter-spacing:-.8px;margin:11px 0 9px;font-weight:700}
+p{font-size:12px;line-height:1.75;color:#596574;margin:0 0 18px}
+.steps{display:grid;gap:10px;margin:20px 0}.step{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid #e7ebf0;border-radius:11px;background:#fafbfd}
+.num{flex:0 0 25px;height:25px;border-radius:8px;background:#edf3ff;color:#245fc0;display:grid;place-items:center;font-size:11px;font-weight:800}
+.step b{display:block;font-size:11px;color:#17191c;margin:1px 0 4px}.step small{display:block;font-size:10px;line-height:1.55;color:#667486}
+label{display:block;font-size:10px;font-weight:800;letter-spacing:.6px;color:#344253;margin:18px 0 7px}
+input{width:100%;height:46px;padding:0 13px;border:1px solid #cfd7e1;border-radius:9px;background:#fff;color:#17191c;font:600 15px/1 "Segoe UI",sans-serif;letter-spacing:2px;text-transform:uppercase;outline:none}
+input:focus{border-color:#2563eb;box-shadow:0 0 0 3px #2563eb18}
+button{width:100%;height:44px;margin-top:11px;border:0;border-radius:9px;background:linear-gradient(110deg,#2563eb,#174b3e);color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.later{background:#17191c;color:#f4f6f8;margin-top:8px}
+.status{min-height:20px;margin-top:12px;font-size:10px;line-height:1.6;color:#596574}.status.good{color:#176747}.status.bad{color:#b42318}
+.security{display:flex;gap:9px;align-items:flex-start;margin-top:18px;padding:12px;border-radius:10px;background:#f1f6ff;color:#3e5878;font-size:9px;line-height:1.6}
+.security b{color:#174b3e}.foot{font-size:9px;text-align:center;color:#87919c;margin-top:17px}
+</style></head>
+<body><main>
+<div class="brand"><div class="mark">A</div><div><b>ANUBIS</b><small>DESKTOP · COMPUTER LINK</small></div></div>
+<section class="card">
+<div class="kicker">FIRST-RUN SETUP</div>
+<h1>Connect this computer.</h1>
+<p>Pair this Windows PC with your ANUBIS account once. The secure computer bridge is included in this Desktop app—there is no need to open PowerShell or install it separately.</p>
+<div class="steps">
+<div class="step"><span class="num">1</span><div><b>Generate a one-time code</b><small>On your iPhone, open ANUBIS → Settings → Remote Desktop → Generate one-time pairing code. Keep the code private; it expires after 10 minutes.</small></div></div>
+<div class="step"><span class="num">2</span><div><b>Enter the code here</b><small>Paste the code below. ANUBIS will securely pair this PC and start its background connection.</small></div></div>
+<div class="step"><span class="num">3</span><div><b>You're connected</b><small>Keep ANUBIS Desktop open and this PC awake and online to receive approved remote commands.</small></div></div>
+</div>
+<label for="pair-code">ONE-TIME PAIRING CODE</label>
+<input id="pair-code" autocomplete="one-time-code" spellcheck="false" placeholder="ENTER CODE" maxlength="24">
+<button id="connect">CONNECT THIS COMPUTER</button>
+<div id="status" class="status" role="status">Waiting for your one-time pairing code.</div>
+<button id="later" class="later">SET UP LATER</button>
+<div class="security"><span>◆</span><span><b>Protected by design.</b> The bridge uses outbound HTTPS, a one-use pairing code, and a fixed application/site allowlist. It does not enable unrestricted PowerShell, remote screen viewing, or administrator access.</span></div>
+</section>
+<div class="foot">ANUBIS · BALANCED AUTONOMY · YOU STAY IN CONTROL</div>
+</main>
+<script>
+const code=document.getElementById('pair-code'),button=document.getElementById('connect'),status=document.getElementById('status'),later=document.getElementById('later');
+function say(message,type=''){status.textContent=message;status.className='status '+type;}
+(async()=>{try{const s=await window.anubisDesktop.getComputerStatus();if(s.paired){say('This PC is already paired. Starting the computer bridge…','good');}if(!s.agentAvailable)say('The bundled computer bridge is missing. Please download a fresh Desktop build.','bad');}catch(e){say(e.message||'Could not check computer setup.','bad');}})();
+button.addEventListener('click',async()=>{button.disabled=true;later.disabled=true;say('Pairing this PC securely…');try{const result=await window.anubisDesktop.pairComputer(code.value);if(result&&result.paired){say('Connected. ANUBIS can now reach this PC through the approved computer bridge.','good');button.textContent='CONNECTED';code.disabled=true;setTimeout(()=>window.anubisDesktop.closeComputerSetup(),1300);}else{say('Pairing did not complete. Generate a fresh code and try again.','bad');button.disabled=false;later.disabled=false;}}catch(e){say(e.message||'Pairing failed. Check the code and try again.','bad');button.disabled=false;later.disabled=false;}});
+later.addEventListener('click',()=>window.anubisDesktop.closeComputerSetup());
+code.addEventListener('keydown',e=>{if(e.key==='Enter')button.click();});
+</script></body></html>
