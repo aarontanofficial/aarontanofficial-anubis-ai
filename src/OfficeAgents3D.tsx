@@ -3,11 +3,13 @@ import * as THREE from 'three';
 
 export type OfficeAgentVisual = { id:string; name:string; role:string; description:string };
 export type OfficeProjectVisual = { id:string; name:string; description?:string|null; repository_url?:string|null; status:string; source_type:string };
-type WeatherVisual = { label:string; temperature:number|null; code:number|null; location:string; loading:boolean };
+type WeatherVisual = { label:string; temperature:number|null; code:number|null; location:string; loading:boolean; refresh:()=>void };
 type Props = {
  agents: OfficeAgentVisual[];
  projects: OfficeProjectVisual[];
  weather: WeatherVisual;
+ selectedProject: string;
+ setSelectedProject: (id:string)=>void;
  selected: string;
  onSelect: (id:any)=>void;
  busy: boolean;
@@ -20,7 +22,7 @@ type Props = {
  result: string;
 };
 
-export default function OfficeAgents3D({agents,projects,weather,selected,onSelect,busy,request,setRequest,source,setSource,run,note,result}:Props){
+export default function OfficeAgents3D({agents,projects,weather,selected,selectedProject,setSelectedProject,onSelect,busy,request,setRequest,source,setSource,run,note,result}:Props){
  const mount=useRef<HTMLDivElement>(null);
  const selectRef=useRef(selected);
  const onSelectRef=useRef(onSelect);
@@ -126,12 +128,13 @@ export default function OfficeAgents3D({agents,projects,weather,selected,onSelec
   return ()=>{cancelAnimationFrame(raf);observer.disconnect();renderer.domElement.removeEventListener('pointermove',onMove);renderer.domElement.removeEventListener('click',onClick);renderer.dispose();scene.traverse(o=>{const m=o as THREE.Mesh;if(m.geometry)m.geometry.dispose();if(m.material){const materials=Array.isArray(m.material)?m.material:[m.material];materials.forEach(x=>x.dispose());}});if(renderer.domElement.parentNode===host)host.removeChild(renderer.domElement);};
  },[]);
  const current=agents.find(a=>a.id===selected)||agents[0];
- return <div className="office3d-layout">
+ return <div className="office3d-world"><div className="office3d-worldbar"><div><b>ANUBIS MINIATURE WORLD</b><span>{weather.location} · {weather.loading?'CHECKING WEATHER':weather.temperature!==null?weather.label+' · '+Math.round(weather.temperature)+'°C':'WEATHER UNAVAILABLE'}</span></div><div className="office3d-worldbar-actions"><span>{new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span><button onClick={weather.refresh} disabled={weather.loading}>Refresh weather</button></div></div><div className="office3d-layout">
   <section className="office3d-scene-panel">
    <div className="office3d-topline"><span>ANUBIS · OFFICE FLOOR</span><b><i/> LIVE WORKSPACE</b></div>
    <div className="office3d-canvas" ref={mount}/>
    <div className="office3d-floor-label">COZY APARTMENT OFFICE · {projects.length} PROJECTS · 05 SPECIALISTS</div>
    <div className="office3d-agent-strip">{agents.map((a,i)=><button key={a.id} className={selected===a.id?'active':''} onClick={()=>onSelect(a.id)}><span style={{background:['#e0a45e','#64a9db','#70c69a','#ba91df','#e58b8b'][i]}}/>{a.name}</button>)}</div>
+   <div className="office3d-project-shelf"><b>CONNECTED GITHUB PROJECTS · {projects.length}</b>{projects.length?projects.map(p=><a key={p.id} href={p.repository_url||undefined} target={p.repository_url?'_blank':undefined} rel="noreferrer" onClick={e=>{if(!p.repository_url)e.preventDefault();setSelectedProject(p.id);}} className={selectedProject===p.id?'selected':''}><i/><span>{p.name}</span><small>{p.status||'connected'}</small></a>):<small>No repositories connected. Add them in Projects first.</small>}</div>
   </section>
   <aside className="office3d-chat">
    <header><div><small>OFFICE FLOOR / #{current.id}</small><h3>{current.name}</h3></div><span className={busy?'working':'online'}>{busy?'WORKING':'READY'}</span></header>
@@ -141,7 +144,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,onSelec
     {result&&<div className="office3d-message result"><b>{current.name} · COMPLETED</b><p>{result.slice(0,2200)}{result.length>2200?'…':''}</p></div>}
     {!result&&!busy&&<div className="office3d-message system"><b>ANUBIS</b><p>Select a specialist in the 3D office, describe the work, then assign the task. Results remain drafts until you approve any external action.</p></div>}
    </div>
-   <div className="office3d-compose"><label>ASSIGN A TASK</label><textarea value={request} onChange={e=>setRequest(e.target.value)} placeholder={'What should '+current.name+' work on?'} rows={3}/><label>SOURCE MATERIAL</label><textarea className="source" value={source} onChange={e=>setSource(e.target.value)} placeholder="Paste notes, text or CSV data…" rows={3}/><button onClick={run} disabled={busy||(!request.trim()&&!source.trim())}>{busy?'WORKING…':'ASSIGN TASK  ↗'}</button><small>{note}</small></div>
+   <div className="office3d-compose"><label>PROJECT CONTEXT</label><select value={selectedProject} onChange={e=>setSelectedProject(e.target.value)}><option value="">General office task</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><label>ASSIGN A TASK</label><textarea value={request} onChange={e=>setRequest(e.target.value)} placeholder={'What should '+current.name+' work on?'} rows={3}/><label>SOURCE MATERIAL</label><textarea className="source" value={source} onChange={e=>setSource(e.target.value)} placeholder="Paste notes, text or CSV data…" rows={3}/><button onClick={run} disabled={busy||(!request.trim()&&!source.trim())}>{busy?'WORKING…':'ASSIGN TASK  ↗'}</button><small>{note}</small></div>
   </aside>
  </div></div>;
 }
