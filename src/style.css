@@ -855,3 +855,47 @@ footer{border-color:var(--anubis-line)!important;color:var(--anubis-muted)!impor
 @media(max-width:1000px){.command-welcome{grid-template-columns:minmax(0,1fr) 190px;padding:24px}.command-orb-wrap .anubis-stage.voice-stage{width:180px;height:150px;min-height:150px}.command-dashboard-grid{grid-template-columns:minmax(0,1fr) minmax(270px,.85fr)}}
 @media(max-width:760px){.command-welcome{grid-template-columns:minmax(0,1fr);padding:22px;min-height:0}.command-orb-wrap{display:none}.command-status-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.command-status-strip>div:nth-child(2){border-right:0}.command-status-strip>div:nth-child(-n+2){border-bottom:1px solid #e7edf2}.command-dashboard-grid{grid-template-columns:minmax(0,1fr)}.command-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){.command-welcome{padding:19px}.command-welcome h2{font-size:30px}.command-launch-grid{grid-template-columns:1fr}.command-launch-grid>button{min-height:118px}.command-presence{gap:12px}.command-status-strip>div{padding:12px}.command-status-strip b{font-size:18px}}
+
+
+/* ANUBIS Office Agents specialist workspace */
+.office-agents{display:grid;gap:18px;max-width:1280px;margin:0 auto}
+.office-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:26px 28px;border:1px solid var(--line,#29415b);border-radius:16px;background:linear-gradient(125deg,#13243a,#0d1726 65%,#12334a);color:#eef5ff}
+.office-kicker{display:flex;align-items:center;gap:7px;color:#8fc8ed;font-size:9px;font-weight:800;letter-spacing:1.7px}
+.office-hero h2{font-size:30px;margin:13px 0 7px;letter-spacing:-.8px}
+.office-hero h2 em{font-style:normal;color:#78c7f0}
+.office-hero p,.office-workbench-head p{margin:0;color:#9cafc4;font-size:12px;line-height:1.65;max-width:700px}
+.office-live,.office-mode{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;color:#a9d9c1;font-size:9px;font-weight:800;letter-spacing:1px}
+.office-live i{width:7px;height:7px;border-radius:50%;background:#43d69a;box-shadow:0 0 10px #43d69a}
+.office-agent-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px}
+.office-agent-card{min-width:0;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px;border:1px solid #263a52;border-radius:13px;background:#0d1725;color:#eaf2fc;cursor:pointer;transition:border-color .18s,transform .18s,background .18s}
+.office-agent-card:hover{transform:translateY(-2px);border-color:#4d9bd2}
+.office-agent-card.selected{border-color:#59b6ec;background:linear-gradient(155deg,#17324b,#101d2d);box-shadow:0 0 0 1px #59b6ec33}
+.office-agent-icon{width:34px;height:34px;display:grid;place-items:center;border:1px solid #315e82;border-radius:10px;color:#83ccf4;background:#122b43}
+.office-agent-card b{font-size:12px}
+.office-agent-card small{color:#7fb9df;font-size:9px;letter-spacing:.7px;text-transform:uppercase}
+.office-agent-card p{margin:0;color:#93a5ba;font-size:10px;line-height:1.55;flex:1}
+.office-agent-select{font-size:8px;font-weight:800;letter-spacing:1px;color:#80c9f2}
+.office-workbench{padding:22px;border:1px solid #293d55;border-radius:15px;background:#0d1725;color:#eaf2fc}
+.office-workbench-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:18px;border-bottom:1px solid #24364b;margin-bottom:18px}
+.office-workbench-head h3,.office-result-head h3{margin:7px 0 5px;font-size:20px}
+.office-mode{padding:8px 10px;border:1px solid #2c594b;border-radius:20px;background:#10271f;color:#9de2bd}
+.office-label{display:block;margin:13px 0 8px;color:#9bb1c8;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase}
+.office-textarea{width:100%;min-height:100px;resize:vertical;border:1px solid #2b4058;border-radius:10px;padding:13px;background:#08111e;color:#eaf2fc;font:inherit;font-size:12px;line-height:1.6;outline:none}
+.office-textarea:focus{border-color:#59b6ec;box-shadow:0 0 0 2px #59b6ec22}
+.office-source-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.office-upload,.office-result-head button{display:inline-flex;align-items:center;gap:7px;border:1px solid #36516d;border-radius:8px;padding:8px 11px;background:#14263a;color:#b9d8ef;font:inherit;font-size:10px;cursor:pointer}
+.office-textarea.source{min-height:150px}
+.office-file{display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px 10px;border:1px solid #29435a;border-radius:8px;color:#a9cce5;font-size:10px}
+.office-file button{margin-left:auto;border:0;background:none;color:#f0a3a3;cursor:pointer}
+.office-run-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px}
+.office-run-row small{color:#91a5bb;font-size:10px;line-height:1.5}
+.office-run{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;border:1px solid #3988bd;border-radius:9px;padding:11px 16px;background:linear-gradient(135deg,#1766a4,#1a4b7c);color:#fff;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.office-run:disabled{opacity:.5;cursor:not-allowed}
+.office-result{margin-top:20px;border:1px solid #31516d;border-radius:12px;background:#091321;overflow:hidden}
+.office-result-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-bottom:1px solid #263b51}
+.office-result-head>div:last-child{display:flex;gap:7px}
+.office-result-head h3{font-size:15px}
+.office-result pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:18px;color:#d4e1ee;font:inherit;font-size:12px;line-height:1.7}
+.office-disclaimer{margin:0;color:#8195aa;font-size:10px;line-height:1.65}
+@media(max-width:1100px){.office-agent-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.office-hero,.office-workbench-head,.office-run-row{flex-direction:column;align-items:stretch}.office-agent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.office-workbench{padding:15px}.office-result-head{align-items:flex-start;flex-direction:column}}
