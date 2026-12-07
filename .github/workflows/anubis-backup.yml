@@ -35,20 +35,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
 
-      - name: Validate backup secrets
+      - name: Check backup secrets
+        id: secrets
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$SUPABASE_DB_URL" ]]; then
-            echo "::error::Add the SUPABASE_DB_URL repository secret before running backups."
-            exit 1
-          fi
-          if [[ ${#ANUBIS_BACKUP_PASSPHRASE} -lt 24 ]]; then
-            echo "::error::Add ANUBIS_BACKUP_PASSPHRASE with at least 24 characters."
-            exit 1
+          if [[ -z "$SUPABASE_DB_URL" || ${#ANUBIS_BACKUP_PASSPHRASE} -lt 24 ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Backup skipped. Configure SUPABASE_DB_URL and ANUBIS_BACKUP_PASSPHRASE (24+ characters) in repository Actions secrets."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Export selected Supabase application data
+        if: steps.secrets.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -65,6 +65,7 @@ jobs:
             --file="$RUNNER_TEMP/anubis-supabase.sql"
 
       - name: Encrypt archive and verify authenticated decryption
+        if: steps.secrets.outputs.ready == 'true'
         id: archive
         shell: bash
         run: |
@@ -80,6 +81,7 @@ jobs:
           echo "tag=anubis-backup-$STAMP-$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
 
       - name: Publish encrypted archive as a GitHub Release asset
+        if: steps.secrets.outputs.ready == 'true'
         env:
           ARCHIVE: ${{ steps.archive.outputs.archive }}
           TAG: ${{ steps.archive.outputs.tag }}
