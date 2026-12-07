@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
+import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, Globe, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
 import { supabase, isConfigured, hasMagicLinkCallback } from './lib/supabase';
 import * as THREE from 'three';
 import MorningBrief from './MorningBrief';
@@ -425,6 +425,10 @@ export default function App(){
  const [reminderBusy,setReminderBusy]=useState(false);
  const [reminderNote,setReminderNote]=useState('');
  const [activePanel,setActivePanel]=useState('overview');
+ const [researchQuery,setResearchQuery]=useState('');
+ const [researchUrl,setResearchUrl]=useState('');
+ const [researchTabs,setResearchTabs]=useState<Array<{id:string;title:string;url:string}>>(()=>{try{return JSON.parse(localStorage.getItem('anubis-research-tabs-v1')||'[]');}catch{return [];}});
+ const [researchNote,setResearchNote]=useState('Add a website or ask ANUBIS to investigate a topic.');
  const [sidebarOpen,setSidebarOpen]=useState(false);
  const [wakeEnabled,setWakeEnabled]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-wake-enabled')==='true');
  const [continuousVoice,setContinuousVoice]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-continuous-voice')==='true');
@@ -886,6 +890,26 @@ export default function App(){
    r.onend=()=>setListening(false);r.start();setListening(true);setVoiceTranscript('');
   }catch{setListening(false);setVoiceTranscript('Microphone could not start. Check Safari microphone permission or try again.');}
  };
+ useEffect(()=>{localStorage.setItem('anubis-research-tabs-v1',JSON.stringify(researchTabs.slice(0,12)));},[researchTabs]);
+ const addResearchTab=async(rawUrl:string)=>{
+  let target:URL;try{target=new URL(/^https?:\/\//i.test(rawUrl)?rawUrl:'https://'+rawUrl);}catch{setResearchNote('Enter a valid website address.');return;}
+  if(target.protocol!=='https:'||target.username||target.password){setResearchNote('Only secure HTTPS research pages can be opened.');return;}
+  const url=target.toString();const id=target.origin+target.pathname;
+  setResearchTabs(tabs=>tabs.some(t=>t.id===id)?tabs:[...tabs,{id,title:target.hostname.replace(/^www\./,''),url}].slice(-12));
+  setResearchUrl('');setResearchNote('Opening '+target.hostname+' in a secure ANUBIS browser session…');
+  try{const result=await (window as any).anubisDesktop?.openWebsiteSession?.(url);setResearchNote(result?.opened?'Browser session opened. Sign in yourself if the website requires it.':'This action is available in ANUBIS Desktop only.');}
+  catch(e){setResearchNote(e instanceof Error?e.message:'Could not open this website session.');}
+ };
+ const runResearch=()=>{const q=researchQuery.trim();if(!q||busy)return;setResearchNote('ANUBIS is preparing your research request…');void send('Research this topic thoroughly: '+q+'. Provide a concise answer, distinguish verified facts from uncertainty, and include source URLs and publication dates where available. Do not invent sources.');};
+ useEffect(()=>{
+  const desktop=(window as any).anubisDesktop;
+  if(!desktop?.onVoiceShortcut)return;
+  return desktop.onVoiceShortcut(()=>{
+   if(voiceRecording){finishVoiceRecording();return;}
+   if(listening){recognition.current?.stop();return;}
+   setVoiceOpen(true);startVoice();
+  });
+ },[voiceRecording,listening]);
  const toggleWakeActivation=()=>{if(wakeEnabled){setWakeEnabled(false);localStorage.setItem('anubis-wake-enabled','false');setWakeNote('Off · wake-word listener stopped');return;}const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;if(!SR){setWakeNote(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'This iPhone browser does not expose continuous speech recognition. Use finger-snap wake or tap-to-talk.':'Speech recognition is unavailable in this browser. Try the latest Safari, Edge or Chrome.');return;}setPermissionError('');setPermissionPrompt('wake');};
  const toggleContinuousConversation=()=>{if(continuousVoice){setContinuousVoice(false);localStorage.setItem('anubis-continuous-voice','false');return;}setPermissionError('');setPermissionPrompt('continuous');};
  const toggleSnapWake=()=>{
@@ -1039,17 +1063,36 @@ const addActionRequest=async()=>{
  <div className="navlabel">WORKSPACE</div>
  <button className={'nav '+(activePanel==='overview'?'active':'')} onClick={()=>{setActivePanel('overview');setSidebarOpen(false);}}><LayoutDashboard size={17}/> Overview</button>
  <button className={'nav '+(activePanel==='morning'?'active':'')} onClick={()=>{setActivePanel('morning');setSidebarOpen(false);}}><CalendarClock size={17}/> Morning Brief</button>
- <button className={'nav '+(activePanel==='chat'?'active':'')} onClick={()=>{setActivePanel('chat');setSidebarOpen(false);}}><MessageSquare size={17}/> AI Assistant</button>
- <button className={'nav '+(activePanel==='projects'?'active':'')} onClick={()=>{setActivePanel('projects');setSidebarOpen(false);}}><BrainCircuit size={17}/> Projects</button>
+ <button className={'nav '+((activePanel as string)==='chat'?'active':'')} onClick={()=>{setActivePanel('chat');setSidebarOpen(false);}}><MessageSquare size={17}/> AI Assistant</button>
+ <button className={'nav '+((activePanel as string)==='research'?'active':'')} onClick={()=>{setActivePanel('research');setSidebarOpen(false);}}><Search size={17}/> Research browser</button>
+ <button className={'nav '+((activePanel as string)==='projects'?'active':'')} onClick={()=>{setActivePanel('projects');setSidebarOpen(false);}}><BrainCircuit size={17}/> Projects</button>
  <button className={'nav '+(activePanel==='reports'?'active':'')} onClick={()=>{setActivePanel('reports');setSidebarOpen(false);requestReport();}}><FileText size={17}/> Reports</button>
  <button className={'nav '+(activePanel==='meetings'?'active':'')} onClick={()=>{setActivePanel('meetings');setSidebarOpen(false);}}><AudioLines size={17}/> Meetings</button>
  <button className={'nav '+(activePanel==='office'?'active':'')} onClick={()=>{setActivePanel('office');setSidebarOpen(false);}}><BrainCircuit size={17}/> Office Agents</button>
  <button className={'nav '+(activePanel==='tasks'?'active':'')} onClick={()=>{setActivePanel('tasks');setSidebarOpen(false);}}><ListTodo size={17}/> Tasks & reminders</button>
- <button className={'nav '+(activePanel==='actions'?'active':'')} onClick={()=>{setActivePanel('actions');setSidebarOpen(false);}}><Command size={17}/> Action center</button>
- <button className={'nav '+(activePanel==='settings'?'active':'')} onClick={()=>{setActivePanel('settings');setSidebarOpen(false);}}><SlidersHorizontal size={17}/> Settings</button>
+ <button className={'nav '+((activePanel as string)==='actions'?'active':'')} onClick={()=>{setActivePanel('actions');setSidebarOpen(false);}}><Command size={17}/> Action center</button>
+ <button className={'nav '+((activePanel as string)==='settings'?'active':'')} onClick={()=>{setActivePanel('settings');setSidebarOpen(false);}}><SlidersHorizontal size={17}/> Settings</button>
  <div className="navlabel spaced">CONNECTED SOURCES</div><div className="source"><Github size={17}/><span>GitHub</span><i>{projects.some(p=>p.source_type==='github')?'Connected':'Not connected'}</i></div><div className="source"><Zap size={17}/><span>Supabase</span><i>{isConfigured?'Connected':'Pending'}</i></div>
  <div className="sidebarbottom"><div className="security"><ShieldCheck size={17}/><div><b>Balanced autonomy</b><small>Approval for sensitive actions</small></div></div><button className="nav" onClick={()=>setVoice(v=>!v)}>{voice?<Volume2 size={17}/>:<VolumeX size={17}/>} Voice {voice?'on':'off'}</button><button className="nav" onClick={()=>{void supabase?.auth.signOut();}}><Settings2 size={17}/> Sign out</button><div className="profile"><div className="avatar">A</div><div><b>ANUBIS Operator</b><small>{status}</small></div><ChevronDown size={15}/></div></div></aside>
- <main className={`main page-${activePanel}`}><header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GROQ PERSONAL AI</div><h1>{({overview:<>Good day. <em>Welcome back.</em></>,morning:<>Your <em>morning brief.</em></>,chat:<>Your personal <em>AI assistant.</em></>,projects:<>Project <em>intelligence.</em></>,reports:<>Your <em>reports.</em></>,tasks:<>Tasks & <em>reminders.</em></>,actions:<>Action <em>center.</em></>,settings:<>Operator <em>settings.</em></>,meetings:<>Meeting <em>assistant.</em></>,office:<>Office <em>agents.</em></>} as any)[activePanel]}</h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
+ <main className={`main page-${activePanel}`}><header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GROQ PERSONAL AI</div><h1>{({overview:<>Good day. <em>Welcome back.</em></>,morning:<>Your <em>morning brief.</em></>,chat:<>Your personal <em>AI assistant.</em></>,projects:<>Project <em>intelligence.</em></>,reports:<>Your <em>reports.</em></>,tasks:<>Tasks & <em>reminders.</em></>,actions:<>Action <em>center.</em></>,settings:<>Operator <em>settings.</em></>,meetings:<>Meeting <em>assistant.</em></>,office:<>Office <em>agents.</em></>,research:<>Research <em>workspace.</em></>} as any)[activePanel]}</h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
+ {activePanel==='research'?<section className="research-page">
+  <div className="settings-intro"><span className="eyebrow">ANUBIS · RESEARCH DESK</span><h2>Research <em>workspace</em></h2><p>Ask ANUBIS to investigate a subject, then open source pages in separate, persistent browser sessions. Website sign-in and sensitive actions remain under your control.</p></div>
+  <div className="research-layout">
+   <div className="research-main card">
+    <div className="cardhead"><b><Search size={15}/> RESEARCH ASSISTANT</b><span className="research-status">{busy?'ANUBIS WORKING':'READY'}</span></div>
+    <form className="research-search" onSubmit={e=>{e.preventDefault();runResearch();}}><input value={researchQuery} onChange={e=>setResearchQuery(e.target.value)} placeholder="What should ANUBIS research?" aria-label="Research topic"/><button type="submit" disabled={!researchQuery.trim()||busy}><Search size={16}/> Research</button></form>
+    <p className="settings-note">Research requests use your existing ANUBIS AI service. Ask for source URLs and dates; verify important findings against the original sources.</p>
+    <div className="research-answer"><div className="cardhead"><b><BrainCircuit size={15}/> LATEST FINDINGS</b><button className="textaction" onClick={()=>setActivePanel('chat')}>Open full conversation</button></div>{messages.filter(m=>m.role==='assistant').slice(-2).map((m,i)=><div className="research-message" key={i}><MessageContent text={m.text}/></div>)}{!messages.some(m=>m.role==='assistant')&&<p className="command-empty">Your research findings will appear here after your first request.</p>}</div>
+   </div>
+   <aside className="research-browser card">
+    <div className="cardhead"><b><Globe size={15}/> SOURCE BROWSER</b><span>{researchTabs.length} SAVED</span></div>
+    <form className="research-url" onSubmit={e=>{e.preventDefault();void addResearchTab(researchUrl);}}><input value={researchUrl} onChange={e=>setResearchUrl(e.target.value)} placeholder="https://example.com" aria-label="Website URL"/><button type="submit" disabled={!researchUrl.trim()} title="Open website"><Plus size={17}/></button></form>
+    <p className="settings-note">Open secure HTTPS pages in isolated ANUBIS browser sessions. Each saved source can be reopened. This panel does not yet embed website content inside the app.</p>
+    <div className="research-tab-list">{researchTabs.map(tab=><div className="research-tab" key={tab.id}><span><Globe size={15}/></span><div><b>{tab.title}</b><small>{tab.url}</small></div><button onClick={()=>void addResearchTab(tab.url)} title="Reopen source"><ExternalLink size={15}/></button><button onClick={()=>setResearchTabs(tabs=>tabs.filter(t=>t.id!==tab.id))} title="Remove saved source"><X size={15}/></button></div>)}{!researchTabs.length&&<p className="command-empty">No source pages saved yet. Add a URL above or ask ANUBIS for research sources.</p>}</div>
+    <small className="formnote">{researchNote}</small>
+   </aside>
+  </div>
+ </section>:null}
  {activePanel==='projects'?<section className="projects-page">
   <div className="settings-intro"><span className="eyebrow">GITHUB WORKSPACE</span><h2>Your <em>connected projects</em></h2><p>Repositories registered with ANUBIS for read-only project intelligence. Removing one here only disconnects it from ANUBIS; the GitHub repository remains untouched.</p></div>
   <div className="card" id="projects-management-card"><div className="cardhead"><b>PROJECT REGISTRY · {projects.length} CONNECTED</b><Github size={18}/></div>
@@ -1086,11 +1129,12 @@ const addActionRequest=async()=>{
   <header className="desktop-command-header">
    <div className="desktop-os-brand"><span className="desktop-os-mark"><AudioLines size={22}/></span><span><b>ANUBIS</b><small>AI COMMAND SYSTEM</small></span></div>
    <nav className="desktop-os-nav" aria-label="ANUBIS command navigation">
-    <button className="active" onClick={()=>setActivePanel('overview')} title="Command dashboard"><LayoutDashboard size={16}/><span>COMMAND</span></button>
-    <button onClick={()=>setActivePanel('projects')} title="Project registry"><Github size={16}/><span>PROJECTS</span></button>
-    <button onClick={()=>setActivePanel('settings')} title="Website access and browser"><ExternalLink size={16}/><span>WEB ACCESS</span></button>
-    <button onClick={()=>setActivePanel('settings')} title="System settings"><Settings2 size={16}/><span>SETTINGS</span></button>
-    <button onClick={()=>setActivePanel('actions')} title="Notifications and approvals"><ShieldCheck size={16}/><span>ALERTS</span></button>
+    <button className={activePanel==='overview'?'active':''} onClick={()=>setActivePanel('overview')} title="Command dashboard"><LayoutDashboard size={16}/><span>COMMAND</span></button>
+    <button className={(activePanel as string)==='chat'?'active':''} onClick={()=>setActivePanel('chat')} title="AI assistant"><MessageSquare size={16}/><span>CHAT</span></button>
+    <button className={(activePanel as string)==='research'?'active':''} onClick={()=>setActivePanel('research')} title="Research workspace"><Search size={16}/><span>RESEARCH</span></button>
+    <button className={(activePanel as string)==='projects'?'active':''} onClick={()=>setActivePanel('projects')} title="Project registry"><Github size={16}/><span>PROJECTS</span></button>
+    <button className={(activePanel as string)==='settings'?'active':''} onClick={()=>setActivePanel('settings')} title="Website access and system settings"><Settings2 size={16}/><span>SETTINGS</span></button>
+    <button className={(activePanel as string)==='actions'?'active':''} onClick={()=>setActivePanel('actions')} title="Notifications and approvals"><ShieldCheck size={16}/><span>ALERTS</span></button>
    </nav>
    <div className="desktop-os-clock"><b>{desktopClock.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',hour12:true})}</b><small>{desktopClock.toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'2-digit',year:'numeric'})}</small></div>
   </header>
