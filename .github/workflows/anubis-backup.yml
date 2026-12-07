@@ -1,0 +1,91 @@
+name: ANUBIS Encrypted Database Backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 02:17 Asia/Manila (18:17 UTC on the previous date)
+    - cron: "17 18 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: anubis-encrypted-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      ANUBIS_BACKUP_PASSPHRASE: ${{ secrets.ANUBIS_BACKUP_PASSPHRASE }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out ANUBIS source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Validate backup secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$SUPABASE_DB_URL" ]]; then
+            echo "::error::Add the SUPABASE_DB_URL repository secret before running backups."
+            exit 1
+          fi
+          if [[ ${#ANUBIS_BACKUP_PASSPHRASE} -lt 24 ]]; then
+            echo "::error::Add ANUBIS_BACKUP_PASSPHRASE with at least 24 characters."
+            exit 1
+          fi
+
+      - name: Export selected Supabase application data
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_dump "$SUPABASE_DB_URL" \
+            --schema=public \
+            --no-owner \
+            --no-privileges \
+            --format=plain \
+            --exclude-table=public.gmail_connections \
+            --exclude-table=public.gmail_oauth_states \
+            --exclude-table=public.anubis_remote_devices \
+            --exclude-table=public.anubis_remote_pairing_codes \
+            --exclude-table=public.anubis_remote_commands \
+            --file="$RUNNER_TEMP/anubis-supabase.sql"
+
+      - name: Encrypt archive and verify authenticated decryption
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAMP="$(date -u +'%Y%m%dT%H%M%SZ')"
+          ARCHIVE="$RUNNER_TEMP/anubis-supabase-$STAMP.anubis.enc"
+          RESTORED="$RUNNER_TEMP/anubis-verify.sql"
+          node cloudflare/backup/scripts/encrypt-backup.mjs "$RUNNER_TEMP/anubis-supabase.sql" "$ARCHIVE"
+          node cloudflare/backup/scripts/decrypt-backup.mjs "$ARCHIVE" "$RESTORED"
+          cmp --silent "$RUNNER_TEMP/anubis-supabase.sql" "$RESTORED"
+          rm -f "$RUNNER_TEMP/anubis-supabase.sql" "$RESTORED"
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          echo "tag=anubis-backup-$STAMP-$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Publish encrypted archive as a GitHub Release asset
+        env:
+          ARCHIVE: ${{ steps.archive.outputs.archive }}
+          TAG: ${{ steps.archive.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "$ARCHIVE" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "ANUBIS encrypted backup $TAG" \
+            --notes "Encrypted Supabase public-schema application backup. AES-256-GCM authenticated encryption. Sensitive Gmail OAuth and remote-device credential tables are excluded. This asset is ciphertext; retain the backup passphrase separately."
