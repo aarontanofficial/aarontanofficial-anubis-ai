@@ -421,3 +421,26 @@ html.anubis-desktop-app .research-tab button{display:grid;place-items:center;wid
 html.anubis-desktop-app .research-page .formnote{display:block;margin-top:10px;color:#75d7e9}
 html.anubis-desktop-app .desktop-os-nav{flex-wrap:wrap;justify-content:center}
 @media(max-width:1050px){html.anubis-desktop-app .research-layout{grid-template-columns:1fr}html.anubis-desktop-app .research-page{padding:18px}}
+
+
+/* Explicit, local-only camera preview. Shared across PWA and Desktop; never auto-starts. */
+.anubis-camera-launch{position:fixed;right:22px;bottom:22px;z-index:80;display:flex;align-items:center;gap:8px;padding:12px 15px;border:1px solid #36d8f477;background:#0b1822ed;color:#8cecff;font:inherit;font-size:10px;font-weight:800;letter-spacing:1.2px;cursor:pointer;box-shadow:0 8px 28px #0008;backdrop-filter:blur(14px)}
+.anubis-camera-launch:hover{background:#123041;border-color:#8cecff}
+.anubis-camera-overlay{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:22px;background:#02060bd9;backdrop-filter:blur(12px)}
+.anubis-camera-panel{width:min(920px,100%);padding:18px;border:1px solid #36d8f477;background:linear-gradient(145deg,#101b25,#070b11);color:#e7f1f5;box-shadow:0 24px 90px #000b}
+.anubis-camera-panel>header,.anubis-camera-panel>footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.anubis-camera-panel>header{padding-bottom:14px;border-bottom:1px solid #36d8f433}
+.anubis-camera-panel>header h2{margin:5px 0 0;color:#f0d28b;font-size:19px;letter-spacing:1.4px}
+.anubis-camera-kicker{display:flex;align-items:center;gap:7px;color:#8cecff;font-size:9px;font-weight:800;letter-spacing:1.5px}
+.anubis-camera-kicker i,.anubis-camera-live i{width:7px;height:7px;border-radius:50%;background:#42dfa7;box-shadow:0 0 10px #42dfa7;display:inline-block}
+.anubis-camera-panel>header>button{display:grid;place-items:center;width:36px;height:36px;border:1px solid #ffffff25;background:#ffffff08;color:#d9e5eb;cursor:pointer}
+.anubis-camera-preview{position:relative;display:grid;place-items:center;min-height:260px;max-height:68vh;margin:15px 0;overflow:hidden;background:#03070b;border:1px solid #36d8f433;aspect-ratio:16/9}
+.anubis-camera-preview video{display:block;width:100%;height:100%;max-height:68vh;object-fit:contain}
+.anubis-camera-placeholder{display:flex;flex-direction:column;align-items:center;gap:12px;padding:30px;text-align:center;color:#8cecff}
+.anubis-camera-placeholder b{color:#e9d5a3;font-size:13px}
+.anubis-camera-placeholder span{max-width:520px;color:#9aabb5;font-size:11px;line-height:1.5}
+.anubis-camera-placeholder button,.anubis-camera-panel>footer button{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #36d8f477;background:#36d8f414;color:#8cecff;font:inherit;font-size:10px;font-weight:800;cursor:pointer}
+.anubis-camera-live{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:7px;padding:7px 9px;background:#06130fe8;border:1px solid #42dfa766;color:#9af0ca;font-size:9px;font-weight:800;letter-spacing:1px}
+.anubis-camera-panel>footer{color:#9aabb5;font-size:10px}
+.anubis-camera-disclaimer{margin:12px 0 0;padding-top:11px;border-top:1px solid #ffffff14;color:#8c9da7;font-size:10px;line-height:1.5}
+@media(max-width:620px){.anubis-camera-launch{right:12px;bottom:12px}.anubis-camera-overlay{padding:10px}.anubis-camera-panel{padding:12px}.anubis-camera-preview{min-height:220px}}
