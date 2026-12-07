@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, shell, session, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, session, ipcMain, globalShortcut } = require('electron');
 const http = require('node:http');
 const net = require('node:net');
 const fs = require('node:fs');
@@ -559,8 +559,17 @@ if (!hasSingleInstanceLock) {
       return permission === 'media' && details?.mediaType === 'audio';
     });
     createWindow();
+    const voiceShortcutRegistered = globalShortcut.register('CommandOrControl+Shift+Space', () => {
+      if (!mainWindow || mainWindow.isDestroyed()) createWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show(); mainWindow.focus();
+        mainWindow.webContents.send('anubis:voice-shortcut');
+      }
+    });
+    if (!voiceShortcutRegistered) console.warn('[ANUBIS] Voice shortcut Ctrl+Shift+Space could not be registered.');
   });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-  app.on('before-quit', () => { quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); if (computerAgentProcess && !computerAgentProcess.killed) { try { computerAgentProcess.kill(); } catch {} computerAgentProcess = null; } });
+  app.on('before-quit', () => { globalShortcut.unregisterAll(); quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); if (computerAgentProcess && !computerAgentProcess.killed) { try { computerAgentProcess.kill(); } catch {} computerAgentProcess = null; } });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin' || quitting) app.quit(); });
 }
