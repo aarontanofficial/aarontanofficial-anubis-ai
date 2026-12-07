@@ -46,6 +46,10 @@
       {
         "from": "voice-runtime/pocket-tts.exe",
         "to": "voice/pocket-tts.exe"
+      },
+      {
+        "from": "desktop-runtime/ANUBIS-Agent.exe",
+        "to": "computer/ANUBIS-Agent.exe"
       }
     ]
   }
