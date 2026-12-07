@@ -1199,3 +1199,26 @@ html.anubis-desktop-app .page-overview>header{display:none!important}
 @media(prefers-reduced-motion:reduce){
  .desktop-os *, .desktop-os *:before,.desktop-os *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+
+/* Miniature town readability: larger chat, controls and room labels. */
+.office3d-chat-log{padding:16px;gap:13px}
+.office3d-message{padding:14px;border-radius:12px}
+.office3d-message b{font-size:11px}
+.office3d-message p{font-size:13px;line-height:1.65}
+.office3d-compose label{font-size:10px}
+.office3d-compose textarea,.office3d-compose select{font-size:13px;min-height:44px}
+.office3d-compose textarea{min-height:82px}
+.office3d-compose textarea.source{min-height:68px}
+.office3d-compose button{font-size:12px;padding:13px}
+.office3d-compose small{font-size:10px}
+.office3d-chat>header small{font-size:10px}
+.office3d-chat>header h3{font-size:17px}
+.office3d-agent-strip button{font-size:11px;padding:9px 12px}
+.office3d-floor-label{font-size:9px;padding:8px 11px}
+@media(max-width:760px){
+ .office3d-message p{font-size:13px}
+ .office3d-message b{font-size:11px}
+ .office3d-compose textarea,.office3d-compose select{font-size:14px}
+ .office3d-agent-strip button{font-size:10px}
+}
