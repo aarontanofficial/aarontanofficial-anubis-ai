@@ -794,7 +794,12 @@ export default function App(){
      if(error)throw error;if(data?.error)throw new Error(data.error);
      const spoken=String(data?.text??'').trim();
      if(!spoken)throw new Error('I could not detect speech. Please try again.');
-     const detectedLanguage=String(data?.language??'').trim();
+     const detectedLanguage=String(data?.language??'').trim().toLowerCase();
+     const supportedLanguage=/^(en|english|tl|tagalog|filipino|fil)$/i.test(detectedLanguage);
+     if(detectedLanguage&&!supportedLanguage){
+      setVoiceTranscript('I may have misheard that, Sir. Please speak a little closer to the microphone and try again. I will not send an unreliable transcription.');
+      return;
+     }
      setVoiceTranscript((detectedLanguage?'Detected language: '+detectedLanguage+' · ':'')+spoken);
      await send(spoken);
     }catch(e){setVoiceTranscript('Voice transcription failed: '+(e instanceof Error?e.message:'Please try again.'));}
