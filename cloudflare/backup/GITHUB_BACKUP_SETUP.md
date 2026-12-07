@@ -22,7 +22,12 @@ The first encrypted backup succeeded on 7 December 2026:
 - Size: 135,491 bytes.
 - The backup workflow authenticated decryption and byte-for-byte comparison before publishing.
 
-This confirms the export and archive-integrity path. It does **not** yet prove a database restore.
+The isolated restore drill also passed on 7 December 2026:
+- GitHub Actions run: [#4](https://github.com/aarontanofficial/aarontanofficial-anubis-ai/actions/runs/47748379548)
+- Result: 9 public tables, 13 RLS policies, 9 RLS-enabled tables, and 12 foreign-key constraints restored in ephemeral PostgreSQL 17.
+- One synthetic Auth user-ID placeholder was created solely to satisfy the public-schema foreign key; no Auth identity or profile was restored.
+
+This proves structural recovery of the specific archive tested. It does not recreate Auth identities, Storage objects, or excluded credentials, and future daily archives are not automatically restored.
 
 ## One-time setup
 
@@ -84,6 +89,6 @@ Do not run a restore against the live production database without reviewing the 
 
 - This is encrypted export/restore, not point-in-time recovery.
 - It does not back up Auth identities, Storage files, Gmail credentials, remote-device secrets, or external provider secrets.
-- The restore drill is manual-only after its initial setup run and remains unverified until a successful run is recorded.
+- The initial restore drill passed. After the initial setup run, the workflow is manual-only; future daily archives are not automatically restored.
 - Cloudflare D1 stores backup manifests, synchronization state, and recovery metadata only. It is not a second writable copy of Supabase.
 - The Cloudflare health Worker is read-only. It reports the encrypted GitHub Release as public ciphertext storage and does not expose backup or restore operations.
