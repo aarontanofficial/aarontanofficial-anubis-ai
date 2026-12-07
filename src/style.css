@@ -738,3 +738,46 @@ footer{border-color:var(--anubis-line)!important;color:var(--anubis-muted)!impor
 /* Keep the AI Assistant page centred on the conversation. */
 .page-chat header h1,.page-chat .anubis-hero{display:none!important}
 .page-chat header{margin-bottom:18px}
+
+
+/* ANUBIS · Welcome home wake sequence — compact, cinematic, chat-first */
+.page-chat .metrics,.page-chat .rightcol{display:none!important}
+.page-chat .workspace{grid-template-columns:minmax(0,1fr)!important;max-width:1120px;margin:0 auto}
+.page-chat .chatpanel{min-height:min(68vh,760px);border:1px solid #26394a!important;background:radial-gradient(ellipse at 50% -20%,#16344b 0%,#101a26 42%,#0b1119 100%)!important;box-shadow:0 22px 65px #07111f24!important;color:#edf6ff}
+.page-chat .panelhead{border-color:#26394a!important}
+.page-chat .paneltitle{color:#eff7ff!important}
+.page-chat .panelhead small{color:#91a9bd!important}
+.page-chat .messages{background:transparent!important}
+.page-chat .bubble{background:#172536!important;border-color:#2a4054!important}
+.page-chat .bubble p,.page-chat .bubble li,.page-chat .bubble strong{color:#eaf3fb!important}
+.page-chat .user .bubble{background:#12372f!important;border-color:#24624f!important}
+.page-chat .user .bubble p{color:#edfff6!important}
+.page-chat .msgavatar{background:#1a3850!important;color:#8ed7ff!important}
+.page-chat .user .msgavatar{background:#174a3a!important;color:#9de5c2!important}
+.page-chat .composer{background:#101d2a!important;border-color:#30475c!important}
+.page-chat .composer textarea{color:#f3f8fc!important}
+.page-chat .composer textarea::placeholder{color:#8ba1b4!important}
+.page-chat .composerfoot>span{color:#9bb0c2!important}
+.page-chat .iconbtn,.page-chat .micbtn{background:#172635!important;border-color:#344b60!important;color:#dceeff!important}
+.page-chat .welcome-home{position:relative;display:flex;align-items:center;gap:19px;max-width:1120px;margin:8px auto 16px;padding:15px 20px;min-height:96px;overflow:hidden;border:1px solid #b8d8e9;border-radius:16px;background:linear-gradient(105deg,#f9fcff 0%,#edf6fc 56%,#eaf5f1 100%);box-shadow:0 12px 34px #0c29400d;animation:welcome-arrive .75s cubic-bezier(.2,.8,.2,1) both}
+.page-chat .welcome-home:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,#fff8 50%,transparent 78%);transform:translateX(-110%);animation:welcome-scan 1.3s .25s ease-out both;pointer-events:none}
+.welcome-orbit{position:relative;flex:0 0 58px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#183f5b 0 19%,#102c42 20% 44%,#e9f5fb 46%);box-shadow:0 0 0 1px #8ab9d1,0 0 24px #3d9dcb3d}
+.welcome-orbit:before,.welcome-orbit:after,.welcome-orbit span{content:"";position:absolute;inset:4px;border:1px solid #3c8db4;border-radius:50%;animation:welcome-orbit 8s linear infinite}
+.welcome-orbit:after{inset:10px;border-color:#78b8d2;animation-duration:5s;animation-direction:reverse}
+.welcome-orbit span:first-child{inset:-5px;border-color:#5d9cb5aa;animation-duration:12s}
+.welcome-orbit span:nth-child(2){inset:16px;border-color:#c4e6ef;animation-duration:4s}
+.welcome-orbit i{width:8px;height:8px;border-radius:50%;background:#9be7df;box-shadow:0 0 14px #53d7d0;z-index:1}
+.welcome-copy{min-width:0;position:relative;z-index:1}
+.welcome-kicker{display:flex;align-items:center;gap:7px;color:#356c87;font-size:9px;font-weight:800;letter-spacing:1.8px}
+.welcome-kicker i{width:6px;height:6px;border-radius:50%;background:#22a77b;box-shadow:0 0 9px #22a77b;animation:welcome-pulse 2s ease-in-out infinite}
+.welcome-copy h2{margin:5px 0 2px;color:#142c3e;font-size:clamp(19px,2.5vw,25px);font-weight:680;letter-spacing:-.8px}
+.welcome-copy h2 em{font-style:normal;color:#176c88}
+.welcome-copy p{margin:0;color:#526d80;font-size:11px;line-height:1.5}
+.welcome-status{margin-left:auto;align-self:flex-start;position:relative;z-index:1;color:#668093;font-size:9px;font-weight:800;letter-spacing:1.3px;white-space:nowrap}
+.welcome-status b{margin-left:7px;color:#167d62;font-size:8px;letter-spacing:.8px}
+@keyframes welcome-arrive{from{opacity:0;transform:translateY(12px) scale(.985);filter:blur(5px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes welcome-scan{to{transform:translateX(110%)}}
+@keyframes welcome-orbit{to{transform:rotate(360deg)}}
+@keyframes welcome-pulse{50%{opacity:.45;box-shadow:0 0 3px #22a77b}}
+@media(max-width:640px){.page-chat .welcome-home{margin:5px 0 12px;padding:12px 14px;min-height:82px;gap:13px;border-radius:13px}.welcome-orbit{width:48px;height:48px;flex-basis:48px}.welcome-status{display:none}.welcome-copy p{font-size:10px}.page-chat .chatpanel{min-height:68vh}}
+@media(prefers-reduced-motion:reduce){.welcome-home,.welcome-home:after,.welcome-orbit:before,.welcome-orbit:after,.welcome-orbit span,.welcome-kicker i{animation:none!important}}
