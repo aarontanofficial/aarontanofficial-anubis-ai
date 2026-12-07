@@ -21,7 +21,6 @@ export default function OfficeAgents(){
  const [note,setNote]=useState('Ready · choose a specialist and provide the office task or source material.');
  const fileRef=useRef<HTMLInputElement>(null);
  const selected=agents.find(a=>a.id===agent)!;
- const desktopMode=typeof document!=='undefined'&&document.documentElement.classList.contains('anubis-desktop-app');
  const loadFile=async(file?:File)=>{
   if(!file)return;
   if(file.size>250000) {setNote('File exceeds 250 KB. Please provide a smaller text export.');return;}
@@ -46,7 +45,7 @@ export default function OfficeAgents(){
   finally{setBusy(false);}
  };
  const download=()=>{const blob=new Blob([result],{type:'text/markdown;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ANUBIS-'+selected.id+'-office-output.md';a.click();URL.revokeObjectURL(url);};
- return <section className="office-agents">{desktopMode?<OfficeAgents3D agents={agents} selected={agent} onSelect={setAgent} busy={busy} request={request} setRequest={setRequest} source={source} setSource={setSource} run={()=>void run()} note={note} result={result}/>:<>
+ return <section className="office-agents"><OfficeAgents3D agents={agents} selected={agent} onSelect={setAgent} busy={busy} request={request} setRequest={setRequest} source={source} setSource={setSource} run={()=>void run()} note={note} result={result}/>
   <div className="office-hero"><div><span className="office-kicker"><Sparkles size={13}/> ANUBIS · SPECIALIST WORKSPACE</span><h2>Office <em>Agents</em></h2><p>A small team of focused AI specialists for everyday office work. They prepare, analyse and draft; external changes remain under your approval.</p></div><span className="office-live"><i/> GROQ SERVICE ONLINE</span></div>
   <div className="office-agent-grid">{agents.map(a=>{const Icon=a.icon;return <button key={a.id} className={'office-agent-card '+(agent===a.id?'selected':'')} onClick={()=>setAgent(a.id)}><span className="office-agent-icon"><Icon size={19}/></span><b>{a.name}</b><small>{a.role}</small><p>{a.description}</p><span className="office-agent-select">{agent===a.id?'SELECTED':'SELECT AGENT'}</span></button>;})}</div>
   <div className="office-workbench">
@@ -59,5 +58,5 @@ export default function OfficeAgents(){
    {result&&<div className="office-result"><div className="office-result-head"><div><span className="office-kicker">SPECIALIST OUTPUT</span><h3>{selected.name} · Report</h3></div><div><button onClick={()=>void navigator.clipboard?.writeText(result)}><Copy size={14}/> Copy</button><button onClick={download}><Download size={14}/> Export</button></div></div><pre>{result}</pre></div>}
   </div>
   <p className="office-disclaimer">Current release: specialist agents run through ANUBIS’s existing Groq service and can work with text you provide. Direct Microsoft 365 access (Outlook, Word, Excel, Teams and SharePoint), native DOCX/XLSX parsing, background scheduling and autonomous sending/editing are not connected or enabled. No external app is changed by an agent run.</p>
- </> }</section>;
+ </section>;
 }
