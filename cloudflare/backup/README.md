@@ -1,6 +1,6 @@
 # ANUBIS Free-First Backup Foundation
 
-This directory contains the Cloudflare D1 metadata schema and a minimal Workers health API.
+This directory contains the Cloudflare D1 metadata schema, the read-only Workers health API, and the encrypted Supabase backup utilities.
 
 ## Cost and safety boundaries
 
@@ -10,25 +10,31 @@ This directory contains the Cloudflare D1 metadata schema and a minimal Workers 
 - D1 stores backup manifests, synchronization state, and recovery-event metadata only.
 - This service does **not** store conversations, Gmail tokens, device tokens, credentials, or raw database exports.
 - The public endpoint is read-only: `GET /health`. No backup write or restore endpoint is exposed.
+- The GitHub Release asset is publicly downloadable ciphertext because this source repository is public. It is not private storage.
 
-## Deploy
+## Deployed infrastructure
 
-The Worker is deployed as `anubis-backup-api` and binds to the existing D1 database `anubis-backup`.
+- Worker: `anubis-backup-api`
+- D1 database: `anubis-backup` (APAC)
+- Health endpoint: [https://anubis-backup-api.exbyahyah03.workers.dev/health](https://anubis-backup-api.exbyahyah03.workers.dev/health)
+- The Worker is bound to D1 and the account's `workers.dev` subdomain is enabled.
+- The endpoint reports backup storage type and limitations; it does not expose archive contents or credentials.
 
-Apply the SQL in `schema.sql` to that D1 database before testing `/health`.
+## Backup and recovery status
 
-## Current implementation boundary
+- The encrypted Supabase public-schema backup workflow has completed its first successful run.
+- The archive uses scrypt key derivation and AES-256-GCM authenticated encryption.
+- The workflow decrypts the archive in the runner and byte-compares it with the original SQL before publishing.
+- A separate manual-only restore drill is defined at [anubis-restore-drill.yml](../../.github/workflows/anubis-restore-drill.yml). It restores into an ephemeral PostgreSQL service inside GitHub Actions, never into the live Supabase project.
+- A successful encryption/decryption round trip is **not** the same as a successful database restore. The restore drill remains pending until its workflow completes successfully.
 
-This is the metadata/control-plane foundation, not a completed database backup. Supabase export, client-side encryption, private archive storage, integrity verification, and restore drills remain separate steps. They must not be enabled until the encryption-key custody and private storage destination are configured.
+## Files
 
-
-## GitHub encrypted database archive
-
-The repository also includes a free-first encrypted Supabase export workflow:
+- Schema: [schema.sql](./schema.sql)
+- Worker source: [worker/index.js](./worker/index.js)
 - Setup and recovery guide: [GITHUB_BACKUP_SETUP.md](./GITHUB_BACKUP_SETUP.md)
-- Scheduled workflow: [anubis-backup.yml](../../.github/workflows/anubis-backup.yml)
-- Authenticated AES-256-GCM utilities: [scripts](./scripts/)
+- Scheduled backup workflow: [anubis-backup.yml](../../.github/workflows/anubis-backup.yml)
+- Manual restore drill: [anubis-restore-drill.yml](../../.github/workflows/anubis-restore-drill.yml)
+- Authenticated encryption utilities: [scripts](./scripts/)
 
-The archive is encrypted before upload. Because the ANUBIS source repository is public, GitHub Release assets are public ciphertext, not private files. Do not upload a plain SQL dump or passphrase.
-
-The first real backup remains pending until the two GitHub Actions secrets are configured and a manual workflow run succeeds. Supabase Auth identities are not included; see the recovery guide for the resulting restore requirements.
+Supabase Auth identities, Storage objects, Gmail OAuth credentials, and remote-device credentials are excluded. Review the recovery guide before any real restore.
