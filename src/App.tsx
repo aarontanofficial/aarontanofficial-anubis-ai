@@ -744,6 +744,10 @@ export default function App(){
  };
  const send=async(text=input)=>{
   const q=text.trim();if(!q||busy)return;
+  const cameraStart=/\b(?:open|activate|turn on|start)\s+(?:the\s+)?(?:camera|vision)(?:\s+now)?\b/i.test(q)||/\blook at this\b/i.test(q);
+  const cameraStop=/\b(?:close|stop|turn off|deactivate)\s+(?:the\s+)?(?:camera|vision)\b/i.test(q);
+  if(cameraStart){setInput('');setMessages(m=>[...m,{role:'user',text:q},{role:'assistant',text:'Opening the camera now. Your video stays on this device; it is not being uploaded.'}]);void openCamera();return;}
+  if(cameraStop){setInput('');closeCamera();setMessages(m=>[...m,{role:'user',text:q},{role:'assistant',text:'Camera closed. Video capture has stopped.'}]);return;}
   setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
   try{
    const remoteIntents=parseRemoteCommands(q);   if(/\b(?:check|show|report|status|summari[sz]e)\b.*\b(?:ahba|installation tally|tally)\b/i.test(q)){
