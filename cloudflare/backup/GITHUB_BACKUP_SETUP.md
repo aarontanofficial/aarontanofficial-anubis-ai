@@ -51,11 +51,12 @@ After a successful manual run, the workflow runs daily at **02:17 Asia/Manila**.
 2. On a trusted computer, use Node.js 22 or later and the separately stored passphrase:
    `ANUBIS_BACKUP_PASSPHRASE='your-passphrase' node cloudflare/backup/scripts/decrypt-backup.mjs downloaded.anubis.enc restored.sql`
 3. The script authenticates the archive before leaving a usable SQL file. A wrong passphrase or damaged archive fails authentication.
-4. Restore to a **separate empty Supabase project** first, using the PostgreSQL client and the target database connection string:
+4. Restore only into a prepared Supabase recovery target. The archive does **not** contain Supabase Auth identities, so its foreign-key references require the corresponding Auth user IDs to exist in the target. For recovery into a different project, create replacement Auth users and prepare an explicit owner-ID remapping plan before loading application rows; that remapping is not automated by this workflow.
+5. Review the dump first. It contains table definitions and data, so the target's ANUBIS tables must not already contain conflicting records. Restore using the target database connection string:
    `psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f restored.sql`
-5. Validate tables and application behavior before considering any production recovery.
+6. Validate table ownership, RLS policies, and application behavior before considering any production recovery.
 
-Do not run a restore against the live production database without reviewing the SQL and explicitly deciding how to reconcile existing records.
+Do not run a restore against the live production database without reviewing the SQL, confirming Auth identity mapping, and explicitly deciding how to reconcile existing records.
 
 ## Current limitations
 
