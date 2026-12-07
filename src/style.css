@@ -960,3 +960,15 @@ footer{border-color:var(--anubis-line)!important;color:var(--anubis-muted)!impor
 @media(max-width:760px){.office3d-layout{grid-template-columns:minmax(0,1fr);gap:12px}.office3d-scene-panel{min-height:0}.office3d-canvas{height:clamp(280px,72vw,430px);min-height:280px;flex:none}.office3d-chat{min-height:450px}.office3d-floor-label{bottom:62px;left:10px;font-size:7px}.office3d-agent-strip{gap:6px;padding:9px}.office3d-agent-strip button{font-size:8px;padding:8px}.office3d-compose{padding:12px}}
 @media(max-width:390px){.office3d-topline{padding:0 10px;font-size:8px}.office3d-agent-strip button{font-size:7px;padding:7px}.office3d-canvas{height:290px}}
 @media(prefers-reduced-motion:reduce){.office3d-canvas canvas{animation:none}}
+
+
+/* Project registry management */
+.projects-page{width:100%;max-width:1180px;margin:0 auto;display:grid;gap:18px}
+.project-manage-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line,#dce3eb)}
+.project-manage-row>div:first-child{min-width:0}
+.project-manage-row b{display:block;overflow-wrap:anywhere}
+.project-manage-actions{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.project-manage-actions a{font-size:11px;color:#2563eb;text-decoration:none}
+.project-remove{color:#b42318!important;border:1px solid #e6b8b4!important;background:#fff8f7!important;padding:7px 10px!important;border-radius:8px!important}
+.project-remove:disabled{opacity:.5}
+@media(max-width:560px){.project-manage-row{align-items:flex-start;flex-direction:column}.project-manage-actions{width:100%;justify-content:flex-end}.projects-page .card{padding:14px}}
