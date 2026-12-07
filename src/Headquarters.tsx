@@ -15,7 +15,9 @@ const colors={floor:0xe7e3dc,wall:0xf5f2ec,black:0x202326,wood:0x9b7958,glass:0x
 function HeadquartersScene({selected,zoom,onSelect}:{selected:string;zoom:number;onSelect:(id:string)=>void}){
  const host=useRef<HTMLDivElement>(null);
  const selectedRef=useRef(selected);
+ const zoomRef=useRef(zoom);
  useEffect(()=>{selectedRef.current=selected;},[selected]);
+ useEffect(()=>{zoomRef.current=zoom;},[zoom]);
  useEffect(()=>{
   const el=host.current;if(!el)return;
   let renderer:THREE.WebGLRenderer;
