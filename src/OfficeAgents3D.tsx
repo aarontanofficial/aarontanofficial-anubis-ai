@@ -29,7 +29,7 @@ export default function OfficeAgents3D({agents,selected,onSelect,busy,request,se
   const camera=new THREE.OrthographicCamera(-8.8,8.8,6.1,-6.1,.1,100);
   camera.position.set(10,12,10);camera.lookAt(0,.65,0);
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.setSize(host.clientWidth,host.clientHeight);host.appendChild(renderer.domElement);
@@ -98,7 +98,7 @@ export default function OfficeAgents3D({agents,selected,onSelect,busy,request,se
   let frame=0,raf=0;const animate=()=>{raf=requestAnimationFrame(animate);frame+=.008;agentGroups.forEach(g=>{const h=g.userData.halo as THREE.Mesh;const active=g.userData.agentId===selectRef.current;const haloMaterial=Array.isArray(h.material)?h.material[0]:h.material;if(haloMaterial instanceof THREE.MeshBasicMaterial)haloMaterial.opacity=active?.8:.0;h.scale.setScalar(active?1+Math.sin(frame*2)*.08:1);g.position.y=Math.sin(frame+iSeed(g.userData.agentId)*.3)*.012;});renderer.render(scene,camera);};
   function iSeed(id:string){return Math.max(0,agents.findIndex(a=>a.id===id));}
   animate();
-  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h;camera.left=-6.8*aspect/1.45;camera.right=6.8*aspect/1.45;camera.top=4.7;camera.bottom=-4.7;camera.updateProjectionMatrix();renderer.setSize(w,h);};
+  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h;const halfWidth=8.0,halfHeight=halfWidth/Math.max(.55,aspect);camera.left=-halfWidth;camera.right=halfWidth;camera.top=halfHeight;camera.bottom=-halfHeight;camera.updateProjectionMatrix();renderer.setSize(w,h);};
   const observer=new ResizeObserver(resize);observer.observe(host);resize();
   return ()=>{cancelAnimationFrame(raf);observer.disconnect();renderer.domElement.removeEventListener('pointermove',onMove);renderer.domElement.removeEventListener('click',onClick);renderer.dispose();scene.traverse(o=>{const m=o as THREE.Mesh;if(m.geometry)m.geometry.dispose();if(m.material){const materials=Array.isArray(m.material)?m.material:[m.material];materials.forEach(x=>x.dispose());}});if(renderer.domElement.parentNode===host)host.removeChild(renderer.domElement);};
  },[]);
