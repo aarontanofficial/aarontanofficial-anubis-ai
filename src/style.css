@@ -734,3 +734,7 @@ footer{border-color:var(--anubis-line)!important;color:var(--anubis-muted)!impor
 .anubis-visual-actions button:last-child{background:linear-gradient(110deg,#17618b,#155a4b);border-color:rgba(110,207,192,.35)}
 @keyframes anubis-overlay-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:640px){.anubis-visual-overlay{padding:12px}.anubis-visual-card{width:100%;max-height:90vh;border-radius:16px}.anubis-visual-top{padding:18px}.anubis-visual-top h2{font-size:21px}.anubis-visual-content{padding:16px}.anubis-visual-actions{padding:12px;flex-wrap:wrap}}
+
+/* Keep the AI Assistant page centred on the conversation. */
+.page-chat header h1,.page-chat .anubis-hero{display:none!important}
+.page-chat header{margin-bottom:18px}
