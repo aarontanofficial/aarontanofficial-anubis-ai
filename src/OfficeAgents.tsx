@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import OfficeAgents3D from './OfficeAgents3D';
+import OfficeAgents3D from './OfficeTown3D';
 import { supabase } from './lib/supabase';
 import { FileText, Table2, CalendarDays, Mail, ClipboardList, Upload, Copy, Download, Play, ShieldCheck, Sparkles } from 'lucide-react';
 
