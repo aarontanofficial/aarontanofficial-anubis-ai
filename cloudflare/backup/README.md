@@ -19,6 +19,7 @@ This directory contains the Cloudflare D1 metadata schema, the read-only Workers
 - Health endpoint: [https://anubis-backup-api.exbyahyah03.workers.dev/health](https://anubis-backup-api.exbyahyah03.workers.dev/health)
 - The Worker is bound to D1 and the account's `workers.dev` subdomain is enabled.
 - The endpoint reports backup storage type and limitations; it does not expose archive contents or credentials.
+- [ANUBIS Cloudflare Health Check](../../.github/workflows/anubis-cloudflare-health-check.yml) verifies the public endpoint and its current D1-backed status from a GitHub Actions runner.
 
 ## Backup and recovery status
 
