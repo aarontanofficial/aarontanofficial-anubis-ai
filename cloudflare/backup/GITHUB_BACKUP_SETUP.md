@@ -61,7 +61,7 @@ This workflow runs manually, plus once when its workflow file is first changed o
 2. Authenticates and decrypts the archive using the repository secret.
 3. Starts an ephemeral PostgreSQL 17 service inside the GitHub Actions runner.
 4. Creates a minimal local `auth.users` table and seeds synthetic UUID-only placeholder rows from the exported foreign-key columns. These are not real Auth identities and contain no email, password, or profile data.
-5. Restores the SQL into that isolated database, with a local `auth.uid()` compatibility stub for the exported RLS policies.
+5. Restores the SQL into that isolated database, with a local `auth.uid()` compatibility stub and a `NOLOGIN` `authenticated` role for the exported RLS policies.
 6. Verifies that public tables, RLS policies, RLS-enabled tables, and foreign-key constraints were restored.
 7. Deletes the decrypted SQL, synthetic Auth seed file, and downloaded archive from the runner workspace.
 
