@@ -44,16 +44,43 @@ Deno.serve(async (req: Request) => {
     const prompt = String(form.get("prompt") ?? "").trim().slice(0, 900);
     if (prompt) outgoing.append("prompt", prompt);
 
-    const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + groqKey },
-      body: outgoing,
-      signal: AbortSignal.timeout(120000),
-    });
-    const data = await response.json().catch(() => ({}));
+    const transcribe = async (forcedLanguage?: string) => {
+      const attempt = new FormData();
+      attempt.append("file", file, file.name || "voice-command.wav");
+      attempt.append("model", "whisper-large-v3-turbo");
+      attempt.append("response_format", "verbose_json");
+      attempt.append("temperature", "0");
+      if (forcedLanguage) attempt.append("language", forcedLanguage);
+      if (prompt) attempt.append("prompt", prompt);
+      const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + groqKey },
+        body: attempt,
+        signal: AbortSignal.timeout(120000),
+      });
+      const data = await response.json().catch(() => ({}));
+      return { response, data };
+    };
+
+    let { response, data } = await transcribe(language || undefined);
     if (!response.ok) {
       const message = typeof data?.error?.message === "string" ? data.error.message : "The transcription provider rejected the audio.";
       return reply({ error: message }, response.status >= 500 ? 502 : response.status);
+    }
+
+    // Whisper occasionally misidentifies short Filipino/Taglish commands as an
+    // unrelated language. Retry only those cases with Tagalog as a language
+    // hint; ordinary English/Tagalog detections incur no second provider call.
+    const detected = String(data?.language ?? "").toLowerCase();
+    const supportedSpeech = /^(en|english|tl|tagalog|filipino|fil)$/i.test(detected);
+    let retriedWithTagalog = false;
+    if (!language && detected && !supportedSpeech) {
+      const retry = await transcribe("tl");
+      if (retry.response.ok && typeof retry.data?.text === "string" && retry.data.text.trim()) {
+        response = retry.response;
+        data = retry.data;
+        retriedWithTagalog = true;
+      }
     }
     return reply({
       text: typeof data?.text === "string" ? data.text : "",
@@ -61,6 +88,7 @@ Deno.serve(async (req: Request) => {
       segments: Array.isArray(data?.segments) ? data.segments : [],
       model: "whisper-large-v3-turbo",
       duration: typeof data?.duration === "number" ? data.duration : null,
+      retriedWithTagalog,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Transcription failed.";
