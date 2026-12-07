@@ -34,15 +34,8 @@ Deno.serve(async (req: Request) => {
     if (file.size < 1024) return reply({ error: "The audio file is empty or too short." }, 400);
     if (file.size > 20 * 1024 * 1024) return reply({ error: "This upload exceeds ANUBIS's 20 MB limit. Use a shorter recording or compress it before uploading." }, 413);
 
-    const outgoing = new FormData();
-    outgoing.append("file", file, file.name || "meeting-audio.webm");
-    outgoing.append("model", "whisper-large-v3-turbo");
-    outgoing.append("response_format", "verbose_json");
-    outgoing.append("temperature", "0");
     const language = String(form.get("language") ?? "").trim();
-    if (language && /^[a-z]{2}$/i.test(language)) outgoing.append("language", language);
     const prompt = String(form.get("prompt") ?? "").trim().slice(0, 900);
-    if (prompt) outgoing.append("prompt", prompt);
 
     const transcribe = async (forcedLanguage?: string) => {
       const attempt = new FormData();
