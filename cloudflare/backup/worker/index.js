@@ -28,6 +28,9 @@ export default {
       const state = await env.ANUBIS_BACKUP_DB
         .prepare("SELECT source, status, last_success_at, detail FROM sync_state ORDER BY source")
         .all();
+      const restore = await env.ANUBIS_BACKUP_DB
+        .prepare("SELECT event_type, outcome, occurred_at FROM recovery_events WHERE event_type IN ('restore_completed', 'restore_failed') ORDER BY occurred_at DESC LIMIT 1")
+        .first();
 
       return json({
         ok: true,
@@ -37,7 +40,8 @@ export default {
         schema_applied_at: migration?.applied_at ?? null,
         sources: state.results ?? [],
         backup_payload_storage: "github_release_public_ciphertext",
-        backup_restore_drill: "pending",
+        backup_restore_drill: restore?.event_type === "restore_completed" && restore?.outcome === "ok" ? "passed" : restore ? "failed" : "pending",
+        backup_restore_verified_at: restore?.event_type === "restore_completed" && restore?.outcome === "ok" ? restore.occurred_at : null,
         live_replication: false,
         excluded_from_backup: [
           "Supabase Auth identities",
