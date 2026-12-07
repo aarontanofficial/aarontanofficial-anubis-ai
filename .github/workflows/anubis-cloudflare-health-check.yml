@@ -1,0 +1,38 @@
+name: ANUBIS Cloudflare Health Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/anubis-cloudflare-health-check.yml'
+      - 'cloudflare/backup/worker/index.js'
+
+permissions:
+  contents: read
+
+jobs:
+  check-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public read-only health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://anubis-backup-api.exbyahyah03.workers.dev/health"
+          curl --fail --silent --show-error --max-time 20 "$URL" -o "$RUNNER_TEMP/anubis-health.json"
+          jq -e '
+            .ok == true and
+            .service == "ANUBIS Backup Metadata API" and
+            .storage == "Cloudflare D1" and
+            .backup_payload_storage == "github_release_public_ciphertext" and
+            .backup_restore_drill == "passed" and
+            .paid_services_enabled == false and
+            .live_replication == false and
+            ([.sources[] | select(.source == "supabase" and .status == "healthy")] | length) == 1 and
+            ([.sources[] | select(.source == "github" and .status == "healthy")] | length) == 1 and
+            ([.sources[] | select(.source == "desktop" and .status == "not_configured")] | length) == 1
+          ' "$RUNNER_TEMP/anubis-health.json"
+          jq '{ok, service, storage, schema_version, backup_payload_storage, backup_restore_drill, backup_restore_verified_at, live_replication, paid_services_enabled, sources}' "$RUNNER_TEMP/anubis-health.json"
