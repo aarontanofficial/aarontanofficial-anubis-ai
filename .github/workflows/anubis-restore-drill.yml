@@ -1,0 +1,125 @@
+name: ANUBIS Encrypted Backup Restore Drill
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anubis-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: anubis_restore_test
+          POSTGRES_USER: anubis_restore
+          POSTGRES_PASSWORD: restore-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anubis_restore -d anubis_restore_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ANUBIS_BACKUP_PASSPHRASE: ${{ secrets.ANUBIS_BACKUP_PASSPHRASE }}
+      GH_TOKEN: ${{ github.token }}
+      TEST_DATABASE_URL: postgresql://anubis_restore:restore-test-only@localhost:5432/anubis_restore_test
+    steps:
+      - name: Check out ANUBIS source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify recovery secret is available
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ${#ANUBIS_BACKUP_PASSPHRASE} -lt 24 ]]; then
+            echo "::error::ANUBIS_BACKUP_PASSPHRASE is missing or too short."
+            exit 1
+          fi
+
+      - name: Download the latest encrypted ANUBIS backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '[.[] | select(any(.assets[]; .name | endswith(".anubis.enc")))] | sort_by(.created_at) | last | .tag_name // empty')"
+          if [[ -z "$TAG" ]]; then
+            echo "::error::No GitHub Release containing an .anubis.enc asset was found."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/anubis-backup"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern '*.anubis.enc' --dir "$RUNNER_TEMP/anubis-backup"
+          mapfile -t ARCHIVES < <(find "$RUNNER_TEMP/anubis-backup" -maxdepth 1 -type f -name '*.anubis.enc')
+          if [[ ${#ARCHIVES[@]} -ne 1 ]]; then
+            echo "::error::Expected exactly one encrypted archive in the selected release."
+            exit 1
+          fi
+          echo "BACKUP_ARCHIVE=${ARCHIVES[0]}" >> "$GITHUB_ENV"
+          echo "Selected encrypted release: $TAG"
+
+      - name: Authenticate and decrypt the archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          node cloudflare/backup/scripts/decrypt-backup.mjs \
+            "$BACKUP_ARCHIVE" "$RUNNER_TEMP/anubis-restore.sql"
+          echo "RESTORE_SQL=$RUNNER_TEMP/anubis-restore.sql" >> "$GITHUB_ENV"
+
+      - name: Prepare an isolated PostgreSQL recovery target
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DROP SCHEMA IF EXISTS public CASCADE;
+          CREATE SCHEMA public;
+          GRANT ALL ON SCHEMA public TO PUBLIC;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE OR REPLACE FUNCTION auth.uid()
+            RETURNS uuid
+            LANGUAGE sql
+            STABLE
+            AS $$ SELECT NULL::uuid $$;
+          SQL
+
+      - name: Restore the encrypted database export
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$RESTORE_SQL"
+
+      - name: Verify restored schema and row-level security
+        shell: bash
+        run: |
+          set -euo pipefail
+          TABLES="$(psql "$TEST_DATABASE_URL" -Atqc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")"
+          POLICIES="$(psql "$TEST_DATABASE_URL" -Atqc "SELECT count(*) FROM pg_policies WHERE schemaname='public'")"
+          RLS_TABLES="$(psql "$TEST_DATABASE_URL" -Atqc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity")"
+          FOREIGN_KEYS="$(psql "$TEST_DATABASE_URL" -Atqc "SELECT count(*) FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace")"
+          echo "Restored public tables: $TABLES"
+          echo "Restored RLS policies: $POLICIES"
+          echo "Tables with RLS enabled: $RLS_TABLES"
+          echo "Restored foreign-key constraints: $FOREIGN_KEYS"
+          [[ "$TABLES" -gt 0 ]]
+          [[ "$POLICIES" -gt 0 ]]
+          [[ "$RLS_TABLES" -gt 0 ]]
+
+      - name: Remove decrypted recovery data
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/anubis-restore.sql"
+          rm -rf "$RUNNER_TEMP/anubis-backup"
