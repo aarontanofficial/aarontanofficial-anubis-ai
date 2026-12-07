@@ -1,7 +1,7 @@
 name: Build ANUBIS Portable Windows Desktop
 on:
   push:
-    branches: [main]
+    branches: [main, feat/windows-desktop-command-center-setup]
     paths:
       - "electron/**"
       - "src/**"
