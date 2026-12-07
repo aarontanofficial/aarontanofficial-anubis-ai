@@ -30,11 +30,6 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install PostgreSQL client
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes postgresql-client
-
       - name: Check backup secrets
         id: secrets
         shell: bash
@@ -46,6 +41,12 @@ jobs:
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Install PostgreSQL client
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
 
       - name: Export selected Supabase application data
         if: steps.secrets.outputs.ready == 'true'
