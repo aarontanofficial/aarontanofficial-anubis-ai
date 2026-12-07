@@ -2,6 +2,11 @@ name: ANUBIS Encrypted Backup Restore Drill
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/anubis-restore-drill.yml'
 
 permissions:
   contents: read
