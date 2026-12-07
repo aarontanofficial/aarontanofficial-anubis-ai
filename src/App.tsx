@@ -730,6 +730,19 @@ export default function App(){
   }catch(e){setProjectNote(e instanceof Error?e.message:'Could not connect repository.');}
   finally{setProjectBusy(false);}
  };
+ const removeProject=async(project:Project)=>{
+  if(!supabase||projectBusy)return;
+  const confirmed=window.confirm('Remove '+project.name+' from your ANUBIS project list? This only disconnects the repository from ANUBIS. It will NOT delete the GitHub repository or its files.');
+  if(!confirmed)return;
+  setProjectBusy(true);setProjectNote('');
+  try{
+   const {error}=await supabase.from('projects').delete().eq('id',project.id);
+   if(error)throw error;
+   setProjectNote('Disconnected '+project.name+' from ANUBIS. The GitHub repository was not changed.');
+   await loadWorkspace();
+  }catch(e){setProjectNote(e instanceof Error?e.message:'Could not remove this project.');}
+  finally{setProjectBusy(false);}
+ };
  const discoverRepositories=async()=>{
   if(!supabase||discovering)return;
   setDiscovering(true);setDiscoveryNote('');
@@ -987,7 +1000,16 @@ const addActionRequest=async()=>{
  <div className="navlabel spaced">CONNECTED SOURCES</div><div className="source"><Github size={17}/><span>GitHub</span><i>{projects.some(p=>p.source_type==='github')?'Connected':'Not connected'}</i></div><div className="source"><Zap size={17}/><span>Supabase</span><i>{isConfigured?'Connected':'Pending'}</i></div>
  <div className="sidebarbottom"><div className="security"><ShieldCheck size={17}/><div><b>Balanced autonomy</b><small>Approval for sensitive actions</small></div></div><button className="nav" onClick={()=>setVoice(v=>!v)}>{voice?<Volume2 size={17}/>:<VolumeX size={17}/>} Voice {voice?'on':'off'}</button><button className="nav" onClick={()=>{void supabase?.auth.signOut();}}><Settings2 size={17}/> Sign out</button><div className="profile"><div className="avatar">A</div><div><b>ANUBIS Operator</b><small>{status}</small></div><ChevronDown size={15}/></div></div></aside>
  <main className={`main page-${activePanel}`}><header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GROQ PERSONAL AI</div><h1>{({overview:<>Good day. <em>Welcome back.</em></>,morning:<>Your <em>morning brief.</em></>,chat:<>Your personal <em>AI assistant.</em></>,projects:<>Project <em>intelligence.</em></>,reports:<>Your <em>reports.</em></>,tasks:<>Tasks & <em>reminders.</em></>,actions:<>Action <em>center.</em></>,settings:<>Operator <em>settings.</em></>,meetings:<>Meeting <em>assistant.</em></>,office:<>Office <em>agents.</em></>} as any)[activePanel]}</h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
- {activePanel==='morning'?<MorningBrief onSpeak={speak}/>:activePanel==='meetings'?<MeetingAssistant/>:activePanel==='office'?<OfficeAgents/>:activePanel==='settings'?<section className="settings-page">
+ {activePanel==='projects'?<section className="projects-page">
+  <div className="settings-intro"><span className="eyebrow">GITHUB WORKSPACE</span><h2>Your <em>connected projects</em></h2><p>Repositories registered with ANUBIS for read-only project intelligence. Removing one here only disconnects it from ANUBIS; the GitHub repository remains untouched.</p></div>
+  <div className="card" id="projects-management-card"><div className="cardhead"><b>PROJECT REGISTRY · {projects.length} CONNECTED</b><Github size={18}/></div>
+   <input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/>
+   <button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Working…':'Connect repository'}</button>
+   <button className="wideaction discoveraction" onClick={discoverRepositories} disabled={discovering}><RefreshCw size={14}/>{discovering?'Discovering…':'Discover all GitHub repositories'}</button>
+   {discoveryNote&&<small className="formnote">{discoveryNote}</small>}{projectNote&&<small className="formnote">{projectNote}</small>}
+   {projects.length?projects.map(p=><div className="projectitem project-manage-row" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'} · {p.status||'connected'}</small></div><div className="project-manage-actions">{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label={'Open '+p.name}>Open GitHub</a>}<button className="textaction project-remove" onClick={()=>void removeProject(p)} disabled={projectBusy}>Remove</button></div></div>):<p className="hint">No GitHub repositories are connected. Use Discover all GitHub repositories or connect one manually.</p>}
+  </div>
+ </section>:activePanel==='morning'?<MorningBrief onSpeak={speak}/>:activePanel==='meetings'?<MeetingAssistant/>:activePanel==='office'?<OfficeAgents/>:activePanel==='settings'?<section className="settings-page">
   <div className="settings-intro"><span className="eyebrow">PERSONALISE YOUR OPERATOR</span><h2>ANUBIS <em>settings</em></h2><p>Manage wake controls, voice behaviour, and device compatibility. Each microphone feature is independent and can be switched off at any time.</p></div>
   <div className="settings-grid">
    <div className="card settings-card snap-settings-card" id="snap-wake-card"><div className="cardhead"><b>FINGER-SNAP WAKE</b><AudioLines size={18}/></div><span className="settings-kicker">IDLE DASHBOARD · ONE SNAP</span><h3>Wake ANUBIS with a finger snap</h3><p className="settings-description">Enable local microphone analysis to detect one sharp finger snap and open ANUBIS Talk. No camera, screen gesture, clap, audio recording, or audio upload is used.</p><div className="settings-status-row"><div><b>{snapWakeEnabled?'Finger-snap wake is enabled':'Finger-snap wake is off'}</b><small>{snapWakeNote}</small></div><span className={'settings-state '+(snapWakeEnabled?'is-on':'')}>{snapWakeEnabled?'ON':'OFF'}</span></div><button className="settings-primary" onClick={toggleSnapWake}><AudioLines size={16}/>{snapWakeEnabled?'Turn finger-snap wake off':'Enable finger-snap wake'}</button><div className="settings-instructions"><b>How to use</b><ol><li>Enable finger-snap wake and allow microphone access.</li><li>Keep ANUBIS open, with Talk closed and the screen awake.</li><li>Wait for “Microphone active · listening for one finger snap”.</li><li>Make one sharp thumb-and-middle-finger snap near the iPhone microphone.</li></ol></div><p className="settings-note">iPhone may suspend microphone analysis when the app is backgrounded or the screen locks. If the status says “Snap wake stopped”, the status message explains why.</p></div>
