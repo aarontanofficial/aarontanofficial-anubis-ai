@@ -180,6 +180,7 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
  useEffect(()=>{thinkingRef.current=thinking;},[thinking]);
  useEffect(()=>{
   const host=mount.current;if(!host)return;
+  const desktopSkin=document.documentElement.classList.contains('anubis-desktop-app');
   let renderer:THREE.WebGLRenderer;
   try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});}catch{return;}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,desktopSkin?1.45:1.7));
@@ -187,7 +188,6 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.setClearColor(0x000000,0);
   host.appendChild(renderer.domElement);
-  const desktopSkin=document.documentElement.classList.contains('anubis-desktop-app');
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(34,(host.clientWidth||360)/(host.clientHeight||300),.1,100);
   camera.position.set(0,.15,7.8);
