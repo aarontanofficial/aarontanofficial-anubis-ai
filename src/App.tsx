@@ -1130,11 +1130,11 @@ const addActionRequest=async()=>{
    <div className="desktop-os-brand"><span className="desktop-os-mark"><AudioLines size={22}/></span><span><b>ANUBIS</b><small>AI COMMAND SYSTEM</small></span></div>
    <nav className="desktop-os-nav" aria-label="ANUBIS command navigation">
     <button className={activePanel==='overview'?'active':''} onClick={()=>setActivePanel('overview')} title="Command dashboard"><LayoutDashboard size={16}/><span>COMMAND</span></button>
-    <button className={activePanel==='chat'?'active':''} onClick={()=>setActivePanel('chat')} title="AI assistant"><MessageSquare size={16}/><span>CHAT</span></button>
-    <button className={activePanel==='research'?'active':''} onClick={()=>setActivePanel('research')} title="Research workspace"><Search size={16}/><span>RESEARCH</span></button>
-    <button className={activePanel==='projects'?'active':''} onClick={()=>setActivePanel('projects')} title="Project registry"><Github size={16}/><span>PROJECTS</span></button>
-    <button className={activePanel==='settings'?'active':''} onClick={()=>setActivePanel('settings')} title="Website access and system settings"><Settings2 size={16}/><span>SETTINGS</span></button>
-    <button className={activePanel==='actions'?'active':''} onClick={()=>setActivePanel('actions')} title="Notifications and approvals"><ShieldCheck size={16}/><span>ALERTS</span></button>
+    <button className={(activePanel as string)==='chat'?'active':''} onClick={()=>setActivePanel('chat')} title="AI assistant"><MessageSquare size={16}/><span>CHAT</span></button>
+    <button className={(activePanel as string)==='research'?'active':''} onClick={()=>setActivePanel('research')} title="Research workspace"><Search size={16}/><span>RESEARCH</span></button>
+    <button className={(activePanel as string)==='projects'?'active':''} onClick={()=>setActivePanel('projects')} title="Project registry"><Github size={16}/><span>PROJECTS</span></button>
+    <button className={(activePanel as string)==='settings'?'active':''} onClick={()=>setActivePanel('settings')} title="Website access and system settings"><Settings2 size={16}/><span>SETTINGS</span></button>
+    <button className={(activePanel as string)==='actions'?'active':''} onClick={()=>setActivePanel('actions')} title="Notifications and approvals"><ShieldCheck size={16}/><span>ALERTS</span></button>
    </nav>
    <div className="desktop-os-clock"><b>{desktopClock.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',hour12:true})}</b><small>{desktopClock.toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'2-digit',year:'numeric'})}</small></div>
   </header>
