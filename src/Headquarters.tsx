@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowLeft, Building2, CircleDot, Code2, FileSearch, FolderOpen, Headphones, ShieldCheck, Sparkles, Users, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Building2, CircleDot, ShieldCheck, Sparkles, Users, ZoomIn, ZoomOut } from 'lucide-react';
 import './headquarters.css';
 
 type Department={id:string;name:string;role:string;status:string;outfit:string;accent:string;icon:'research'|'engineering'|'operations'|'records'|'security'|'chief';position:[number,number,number]};
@@ -12,7 +12,7 @@ const departments:Department[]=[
  {id:'records',name:'Records',role:'Records Division',status:'STANDBY',outfit:'Pearl-grey suit · dark accents',accent:'#9da9b1',icon:'records',position:[4.05,0,-1.45]},
 ];
 const colors={floor:0xe7e3dc,wall:0xf5f2ec,black:0x202326,wood:0x9b7958,glass:0x9eb8bc,metal:0x555b5e,green:0x627b68,gold:0xb99b70};
-function HeadquartersScene({selected,onSelect}:{selected:string;onSelect:(id:string)=>void}){
+function HeadquartersScene({selected,zoom,onSelect}:{selected:string;zoom:number;onSelect:(id:string)=>void}){
  const host=useRef<HTMLDivElement>(null);
  const selectedRef=useRef(selected);
  useEffect(()=>{selectedRef.current=selected;},[selected]);
@@ -109,7 +109,7 @@ function HeadquartersScene({selected,onSelect}:{selected:string;onSelect:(id:str
   const canvas=renderer.domElement;canvas.style.cursor='grab';canvas.addEventListener('pointerdown',onDown);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',onUp);canvas.addEventListener('wheel',wheel,{passive:true});
   const resize=()=>{const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};const observer=new ResizeObserver(resize);observer.observe(el);
   const clock=new THREE.Clock();let frame=0,disposed=false;
-  const animate=()=>{if(disposed)return;frame=requestAnimationFrame(animate);const t=clock.getElapsedTime();agents.forEach((a,i)=>{a.rotation.y=Math.sin(t*.35+i)*.035;a.position.y=.18+Math.sin(t*.7+i*.8)*.012;});renderer.render(scene,camera);};animate();
+  const animate=()=>{if(disposed)return;frame=requestAnimationFrame(animate);const t=clock.getElapsedTime();const desiredRadius=17-zoomRef.current*2.3;radius+=(desiredRadius-radius)*.06;placeCamera();warm.intensity=selectedRef.current==='chief'?19:15;agents.forEach((a,i)=>{a.rotation.y=Math.sin(t*.35+i)*.035;a.position.y=.18+Math.sin(t*.7+i*.8)*.012;});renderer.render(scene,camera);};animate();
   return()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();canvas.removeEventListener('pointerdown',onDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',onUp);canvas.removeEventListener('wheel',wheel);scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});renderer.dispose();canvas.remove();};
  },[onSelect]);
  return <div className="hq-scene" ref={host} aria-label="Interactive miniature ANUBIS office. Drag to rotate, scroll to zoom, click an agent to inspect."/>;
@@ -122,7 +122,7 @@ export default function Headquarters(){
   <header className="hq-topbar"><div className="hq-brand"><span className="hq-mark"><Sparkles size={18}/></span><div><b>ANUBIS</b><small>VIRTUAL HEADQUARTERS</small></div></div><div className="hq-live"><i/> OFFICE SYSTEM READY <span>·</span> 5 DEPARTMENTS</div><a className="hq-back" href={import.meta.env.BASE_URL}> <ArrowLeft size={15}/> Return to ANUBIS</a></header>
   <main className="hq-main">
    <div className="hq-heading"><div><span className="hq-kicker">PRIVATE OPERATIONS FLOOR</span><h1>Welcome to the <em>Headquarters.</em></h1><p>A living view of your ANUBIS team. Select an agent to inspect its department.</p></div><div className="hq-controls"><button onClick={()=>setZoom(v=>Math.max(-1,v-1))} aria-label="Zoom out"><ZoomOut size={16}/></button><button onClick={()=>setZoom(v=>Math.min(1,v+1))} aria-label="Zoom in"><ZoomIn size={16}/></button></div></div>
-   <section className="hq-layout"><div className="hq-scene-wrap"><HeadquartersScene selected={selected} onSelect={setSelected}/><div className="hq-scene-caption"><span><CircleDot size={12}/> MINIATURE OFFICE · INTERACTIVE 3D</span><span>DRAG TO ROTATE · SCROLL TO ZOOM · SELECT AN AGENT</span></div></div>
+   <section className="hq-layout"><div className="hq-scene-wrap"><HeadquartersScene selected={selected} zoom={zoom} onSelect={setSelected}/><div className="hq-scene-caption"><span><CircleDot size={12}/> MINIATURE OFFICE · INTERACTIVE 3D</span><span>DRAG TO ROTATE · SCROLL TO ZOOM · SELECT AN AGENT</span></div></div>
     <aside className="hq-panel"><div className="hq-panel-head"><span className="hq-panel-icon"><Building2 size={17}/></span><div><small>SELECTED DEPARTMENT</small><h2>{active.name}</h2></div><span className="hq-status">{active.status}</span></div><p className="hq-role">{active.role}</p><div className="hq-agent-card"><div className={'hq-avatar '+active.id}><Users size={24}/></div><div><b>{active.id==='chief'?'Chief Operator':active.name+' Specialist'}</b><small>{active.outfit}</small></div></div><div className="hq-section-label">DEPARTMENT WORKSPACE</div><div className="hq-detail-row"><span>Current assignment</span><b>{active.id==='chief'?'Orchestrating requests':'Awaiting assignment'}</b></div><div className="hq-detail-row"><span>Execution state</span><b className="hq-idle">Idle · no task running</b></div><div className="hq-detail-row"><span>Permissions</span><b>Scoped access only</b></div><div className="hq-section-label">TEAM DIRECTORY</div><div className="hq-team-list">{departments.map(d=><button key={d.id} className={d.id===selected?'selected':''} onClick={()=>setSelected(d.id)}><span className={'hq-team-dot '+(d.id==='chief'?'chief':'')}/><span><b>{d.name}</b><small>{d.role}</small></span><span className="hq-team-state">{d.status}</span></button>)}</div><div className="hq-footnote"><ShieldCheck size={14}/> Activity indicators are truthful placeholders until real agent task routing is connected. No background work is simulated.</div></aside>
    </section>
    <div className="hq-bottom"><div><Sparkles size={15}/><span><b>Designed for real work.</b> Future task routing will make these workstations reflect actual ANUBIS jobs.</span></div><span>PEARL · MATTE BLACK · CHAMPAGNE</span></div>
