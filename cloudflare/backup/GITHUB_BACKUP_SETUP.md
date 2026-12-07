@@ -56,15 +56,16 @@ The workflow:
 
 Open **Actions → ANUBIS Encrypted Backup Restore Drill → Run workflow**.
 
-This manual-only workflow:
+This workflow runs manually, plus once when its workflow file is first changed on `main`:
 1. Finds the newest GitHub Release containing an `.anubis.enc` asset.
 2. Authenticates and decrypts the archive using the repository secret.
 3. Starts an ephemeral PostgreSQL 17 service inside the GitHub Actions runner.
-4. Restores the SQL into that isolated database, with a minimal local `auth.uid()` compatibility stub for the exported RLS policies.
-5. Verifies that public tables, RLS policies, and RLS-enabled tables were restored.
-6. Deletes the decrypted SQL and downloaded archive from the runner workspace.
+4. Creates a minimal local `auth.users` table and seeds synthetic UUID-only placeholder rows from the exported foreign-key columns. These are not real Auth identities and contain no email, password, or profile data.
+5. Restores the SQL into that isolated database, with a local `auth.uid()` compatibility stub for the exported RLS policies.
+6. Verifies that public tables, RLS policies, RLS-enabled tables, and foreign-key constraints were restored.
+7. Deletes the decrypted SQL, synthetic Auth seed file, and downloaded archive from the runner workspace.
 
-The restore drill never connects to or modifies the live Supabase database. It is a structural recovery test; it does not recreate Supabase Auth identities, Storage objects, Gmail credentials, remote-device credentials, or external provider secrets.
+The restore drill never connects to or modifies the live Supabase database. It is a structural recovery test; synthetic UUID placeholders exist only to validate foreign keys. It does not recreate Supabase Auth identities, Storage objects, Gmail credentials, remote-device credentials, or external provider secrets.
 
 ## Recovery procedure
 
@@ -83,6 +84,6 @@ Do not run a restore against the live production database without reviewing the 
 
 - This is encrypted export/restore, not point-in-time recovery.
 - It does not back up Auth identities, Storage files, Gmail credentials, remote-device secrets, or external provider secrets.
-- The restore drill is manual-only and remains unverified until a successful run is recorded.
+- The restore drill is manual-only after its initial setup run and remains unverified until a successful run is recorded.
 - Cloudflare D1 stores backup manifests, synchronization state, and recovery metadata only. It is not a second writable copy of Supabase.
 - The Cloudflare health Worker is read-only. It reports the encrypted GitHub Release as public ciphertext storage and does not expose backup or restore operations.
