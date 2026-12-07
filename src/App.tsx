@@ -23,6 +23,60 @@ async function readableFunctionError(error: unknown): Promise<string> {
  }
  return fallback;
 }
+
+// iPhone Safari can capture very quiet speech at a low input level. Convert the
+// recording to mono 16 kHz WAV and apply bounded RMS gain before Whisper upload.
+// If Web Audio decoding is unavailable, preserve the original recording.
+async function prepareQuietVoiceUpload(blob:Blob):Promise<File>{
+ const fallback=()=>new File([blob],'anubis-voice-command.'+(blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm'),{type:blob.type||'audio/mp4'});
+ let context:AudioContext|undefined;
+ try{
+  const AudioContextCtor=window.AudioContext||(window as any).webkitAudioContext;
+  if(!AudioContextCtor)return fallback();
+  context=new AudioContextCtor();
+  const decoded=await context.decodeAudioData(await blob.arrayBuffer());
+  const sourceLength=decoded.length;
+  const mono=new Float32Array(sourceLength);
+  for(let channel=0;channel<decoded.numberOfChannels;channel++){
+   const samples=decoded.getChannelData(channel);
+   for(let i=0;i<sourceLength;i++)mono[i]+=samples[i]/decoded.numberOfChannels;
+  }
+  let sumSquares=0,peak=0;
+  for(let i=0;i<mono.length;i++){const v=mono[i];sumSquares+=v*v;peak=Math.max(peak,Math.abs(v));}
+  const rms=Math.sqrt(sumSquares/Math.max(1,mono.length));
+  // Do not amplify near-silence; cap gain to avoid turning background noise
+  // into a dominant signal. Peak limiting prevents clipping.
+  let gain=rms>0.0008?Math.min(8,0.055/rms):1;
+  if(peak>0)gain=Math.min(gain,0.95/peak);
+  const targetRate=16000;
+  const outputLength=Math.max(1,Math.floor(sourceLength*targetRate/decoded.sampleRate));
+  const pcm=new Int16Array(outputLength);
+  for(let i=0;i<outputLength;i++){
+   const position=i*decoded.sampleRate/targetRate;
+   const left=Math.min(sourceLength-1,Math.floor(position));
+   const right=Math.min(sourceLength-1,left+1);
+   const fraction=position-left;
+   const sample=(mono[left]*(1-fraction)+mono[right]*fraction)*gain;
+   const limited=Math.max(-1,Math.min(1,sample));
+   pcm[i]=limited<0?Math.round(limited*32768):Math.round(limited*32767);
+  }
+  const wav=new ArrayBuffer(44+pcm.length*2);
+  const view=new DataView(wav);
+  const write=(offset:number,value:string)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i));};
+  write(0,'RIFF');view.setUint32(4,36+pcm.length*2,true);write(8,'WAVE');
+  write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);
+  view.setUint16(22,1,true);view.setUint32(24,targetRate,true);
+  view.setUint32(28,targetRate*2,true);view.setUint16(32,2,true);
+  view.setUint16(34,16,true);write(36,'data');view.setUint32(40,pcm.length*2,true);
+  for(let i=0;i<pcm.length;i++)view.setInt16(44+i*2,pcm[i],true);
+  return new File([wav],'anubis-voice-command.wav',{type:'audio/wav'});
+ }catch{
+  return fallback();
+ }finally{
+  if(context&&context.state!=='closed')try{await context.close();}catch{/* iOS may already have closed it. */}
+ }
+}
+
 type Project={id:string;name:string;description?:string|null;repository_url?:string|null;status:string;source_type:string};
 type Reminder={id:string;title:string;due_at?:string|null;status:string;recurrence:string};
 type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
@@ -712,7 +766,7 @@ export default function App(){
    return;
   }
   try{
-   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1}});
    voiceStream.current=stream;
    const candidates=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
    const mimeType=candidates.find(type=>MediaRecorder.isTypeSupported(type));
@@ -726,8 +780,10 @@ export default function App(){
     const blob=new Blob(voiceChunks.current,{type});
     if(!blob.size){setVoiceTranscript('I did not receive any audio. Please try again.');return;}
     const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
-    const file=new File([blob],'anubis-voice-command.'+ext,{type});
-    setVoiceTranscribing(true);setVoiceTranscript('Processing your voice command…');
+    const originalFile=new File([blob],'anubis-voice-command.'+ext,{type});
+    setVoiceTranscribing(true);setVoiceTranscript('Enhancing quiet audio · preparing transcription…');
+    const file=await prepareQuietVoiceUpload(originalFile);
+    setVoiceTranscript('Processing your voice command…');
     try{
      if(!supabase)throw new Error('ANUBIS cloud service is not configured.');
      const {data:{session}}=await supabase.auth.getSession();
