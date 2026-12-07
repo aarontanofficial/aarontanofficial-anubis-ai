@@ -4,7 +4,7 @@ const http = require('node:http');
 const net = require('node:net');
 const fs = require('node:fs');
 const os = require('node:os');
-const { spawn } = require('node:child_process');
+const { spawn, execFile } = require('node:child_process');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const COMPUTER_AGENT_RESOURCE = 'computer/ANUBIS-Agent.exe';
@@ -21,6 +21,63 @@ let computerAgentProcess = null;
 let pendingAuthTarget = null;
 const websiteWindows = new Map();
 let quitting = false;
+let lastCpuSnapshot = null;
+let lastNetworkSnapshot = null;
+let networkTelemetryCache = { status: 'UNAVAILABLE', downloadBps: null, uploadBps: null };
+let networkTelemetryCheckedAt = 0;
+function readNetworkTelemetry() {
+  if (process.platform !== 'win32') return Promise.resolve(networkTelemetryCache);
+  if (Date.now() - networkTelemetryCheckedAt < 8000) return Promise.resolve(networkTelemetryCache);
+  return new Promise(resolve => {
+    const script = "$a=@(Get-NetAdapter -ErrorAction Stop | Select-Object Name,Status); $s=@(Get-NetAdapterStatistics -ErrorAction Stop | Select-Object Name,ReceivedBytes,SentBytes); [pscustomobject]@{adapters=$a;stats=$s} | ConvertTo-Json -Depth 4 -Compress";
+    execFile('powershell.exe', ['-NoProfile','-NonInteractive','-Command',script], { windowsHide:true, timeout:4500, maxBuffer:256*1024 }, (error, stdout) => {
+      networkTelemetryCheckedAt = Date.now();
+      if (error || !stdout.trim()) { networkTelemetryCache = { status:'NOT AVAILABLE', downloadBps:null, uploadBps:null }; resolve(networkTelemetryCache); return; }
+      try {
+        const payload = JSON.parse(stdout.trim());
+        const adapters = Array.isArray(payload.adapters) ? payload.adapters : payload.adapters ? [payload.adapters] : [];
+        const stats = Array.isArray(payload.stats) ? payload.stats : payload.stats ? [payload.stats] : [];
+        const active = adapters.filter(item => String(item.Status).toLowerCase() === 'up');
+        const names = new Set(active.map(item => item.Name));
+        const totals = stats.filter(item => names.has(item.Name)).reduce((sum,item) => ({ received:sum.received+Number(item.ReceivedBytes||0), sent:sum.sent+Number(item.SentBytes||0) }), {received:0,sent:0});
+        const now = Date.now();
+        let downloadBps = null, uploadBps = null;
+        if (lastNetworkSnapshot) {
+          const elapsed = Math.max(1, now-lastNetworkSnapshot.at)/1000;
+          downloadBps = Math.max(0,(totals.received-lastNetworkSnapshot.received)/elapsed);
+          uploadBps = Math.max(0,(totals.sent-lastNetworkSnapshot.sent)/elapsed);
+        }
+        lastNetworkSnapshot = { ...totals, at:now };
+        networkTelemetryCache = { status:active.length?'CONNECTED':'DISCONNECTED', downloadBps, uploadBps };
+      } catch { networkTelemetryCache = { status:'NOT AVAILABLE', downloadBps:null, uploadBps:null }; }
+      resolve(networkTelemetryCache);
+    });
+  });
+}
+function readSystemTelemetry() {
+  const cpus = os.cpus();
+  const current = cpus.reduce((sum,cpu) => {
+    const times = cpu.times;
+    return { idle:sum.idle+times.idle, total:sum.total+times.user+times.nice+times.sys+times.idle+times.irq };
+  }, {idle:0,total:0});
+  let cpuPercent = null;
+  if (lastCpuSnapshot) {
+    const totalDelta = current.total-lastCpuSnapshot.total;
+    const idleDelta = current.idle-lastCpuSnapshot.idle;
+    if (totalDelta > 0) cpuPercent = Math.max(0,Math.min(100,Math.round((1-idleDelta/totalDelta)*100)));
+  }
+  lastCpuSnapshot = current;
+  const totalMemory = os.totalmem();
+  const freeMemory = os.freemem();
+  return {
+    cpuPercent, cpuClockMhz:cpus.length?Math.round(cpus.reduce((sum,cpu)=>sum+cpu.speed,0)/cpus.length):null,
+    ramTotalBytes:totalMemory, ramUsedBytes:totalMemory-freeMemory,
+    ramPercent:totalMemory?Math.round((totalMemory-freeMemory)/totalMemory*100):null,
+    uptimeSeconds:Math.floor(os.uptime()), processorCount:cpus.length,
+    platform:process.platform, sampledAt:new Date().toISOString()
+  };
+}
+
 app.setName('ANUBIS Desktop');
 if (process.platform === 'win32') app.setAppUserModelId('com.anubis.ai.desktop');
 if (process.platform === 'win32' && process.env.PORTABLE_EXECUTABLE_FILE) {
@@ -335,6 +392,16 @@ if (!hasSingleInstanceLock) {
     return { ok: true, hostname: target.hostname, inspectedAt: new Date().toISOString(), page: snapshot,
       diagnostics: { consoleErrors: state.consoleErrors.slice(-20), failedLoads: state.failedLoads.slice(-20) },
       safety: { passwordValuesRead: false, formValuesRead: false, formsSubmitted: false, dataSentToCloud: false } };
+  });
+  ipcMain.handle('anubis:system-telemetry', async (event) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('System telemetry request rejected.');
+    const senderUrl = event.senderFrame?.url || '';
+    try { if (new URL(senderUrl).origin !== APP_ORIGIN) throw new Error(); }
+    catch { throw new Error('System telemetry request origin was rejected.'); }
+    const [system, network] = await Promise.all([Promise.resolve(readSystemTelemetry()), readNetworkTelemetry()]);
+    const elapsed = Math.max(1, (Date.now() - (networkTelemetryCheckedAt || Date.now())) / 1000);
+    return { ...system, networkStatus:network.status, networkDownloadBps:network.downloadBps, networkUploadBps:network.uploadBps,
+      securityStatus:'NOT VERIFIED', securityDetail:'Windows security status has not been queried by ANUBIS.' };
   });
   ipcMain.handle('anubis:computer-status', async (event) => {
     if (!setupWindow || event.sender !== setupWindow.webContents) throw new Error('Computer setup request rejected.');
