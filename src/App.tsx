@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, Globe, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
+import { ArrowUp, Camera, CameraOff, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, Globe, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
 import { supabase, isConfigured, hasMagicLinkCallback } from './lib/supabase';
 import * as THREE from 'three';
 import MorningBrief from './MorningBrief';
@@ -447,6 +447,31 @@ export default function App(){
  const messagesContainer=useRef<HTMLDivElement>(null);
  const stickToLatest=useRef(true);
  const recognition=useRef<any>(null);
+ const [cameraOpen,setCameraOpen]=useState(false);
+ const [cameraBusy,setCameraBusy]=useState(false);
+ const [cameraError,setCameraError]=useState('');
+ const [cameraStream,setCameraStream]=useState<MediaStream|null>(null);
+ const cameraVideo=useRef<HTMLVideoElement|null>(null);
+ useEffect(()=>{if(cameraVideo.current)cameraVideo.current.srcObject=cameraStream;},[cameraStream]);
+ useEffect(()=>()=>{cameraStream?.getTracks().forEach(track=>track.stop());},[cameraStream]);
+ const closeCamera=()=>{
+  cameraStream?.getTracks().forEach(track=>track.stop());
+  setCameraStream(null);setCameraOpen(false);setCameraBusy(false);setCameraError('');
+ };
+ const openCamera=async()=>{
+  if(cameraStream){setCameraOpen(true);return;}
+  setCameraError('');
+  if(!window.isSecureContext){setCameraError('Camera access requires the secure HTTPS ANUBIS website or ANUBIS Desktop.');setCameraOpen(true);return;}
+  if(!navigator.mediaDevices?.getUserMedia){setCameraError('This browser does not provide camera access. Try the latest Safari, Edge or Chrome.');setCameraOpen(true);return;}
+  setCameraOpen(true);setCameraBusy(true);
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
+   setCameraStream(stream);
+   setCameraError('');
+  }catch(error){
+   setCameraError(error instanceof Error?error.message:'Camera permission was not granted. Check your browser or Windows camera privacy settings.');
+  }finally{setCameraBusy(false);}
+ };
 
 
  const loadAhbaReport=async()=>{
@@ -719,6 +744,10 @@ export default function App(){
  };
  const send=async(text=input)=>{
   const q=text.trim();if(!q||busy)return;
+  const cameraStart=/\b(?:open|activate|turn on|start)\s+(?:the\s+)?(?:camera|vision)(?:\s+now)?\b/i.test(q)||/\blook at this\b/i.test(q);
+  const cameraStop=/\b(?:close|stop|turn off|deactivate)\s+(?:the\s+)?(?:camera|vision)\b/i.test(q);
+  if(cameraStart){setInput('');setMessages(m=>[...m,{role:'user',text:q},{role:'assistant',text:'Opening the camera now. Your video stays on this device; it is not being uploaded.'}]);void openCamera();return;}
+  if(cameraStop){setInput('');closeCamera();setMessages(m=>[...m,{role:'user',text:q},{role:'assistant',text:'Camera closed. Video capture has stopped.'}]);return;}
   setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
   try{
    const remoteIntents=parseRemoteCommands(q);   if(/\b(?:check|show|report|status|summari[sz]e)\b.*\b(?:ahba|installation tally|tally)\b/i.test(q)){
@@ -1287,7 +1316,19 @@ const addActionRequest=async()=>{
  <section className="belowgrid"><div className="card" id="actions-card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div><input className="compactinput" value={actionSummary} onChange={e=>setActionSummary(e.target.value)} placeholder="Describe a change to queue for review"/><select className="compactinput" value={actionRisk} onChange={e=>setActionRisk(e.target.value)}><option value="routine">Routine</option><option value="sensitive">Sensitive</option><option value="high_impact">High impact</option></select><button className="wideaction" onClick={addActionRequest} disabled={actionBusy||!actionSummary.trim()}><Plus size={14}/>{actionBusy?'Queueing…':'Queue for review'}</button>{actionNote&&<small className="formnote">{actionNote}</small>}{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. Requests are recorded for review only; this release does not execute write actions.</p>}</div><div className="card" id="roadmap-card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Groq chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
  </>}
  </main></div>
- {visualAnswerOpen&&visualAnswer&&<div className="anubis-visual-overlay" role="dialog" aria-modal="true" aria-label="ANUBIS visual answer">
+ <button className="anubis-camera-launch" onClick={()=>void openCamera()} title="Open camera"><Camera size={17}/><span>VISION</span></button>
+  {cameraOpen&&<div className="anubis-camera-overlay" role="dialog" aria-modal="true" aria-label="ANUBIS camera">
+   <section className="anubis-camera-panel">
+    <header><div><span className="anubis-camera-kicker"><i/> LOCAL CAMERA</span><h2>ANUBIS Vision</h2></div><button onClick={closeCamera} aria-label="Close camera"><X size={19}/></button></header>
+    <div className="anubis-camera-preview">
+     {cameraStream?<video ref={cameraVideo} autoPlay playsInline muted/>:<div className="anubis-camera-placeholder"><Camera size={34}/><b>{cameraBusy?'Requesting camera permission…':'Camera is not active'}</b><span>{cameraError||'Allow camera access when your browser asks.'}</span>{!cameraBusy&&<button onClick={()=>void openCamera()}>Try again</button>}</div>}
+     {cameraStream&&<span className="anubis-camera-live"><i/> CAMERA ACTIVE</span>}
+    </div>
+    <footer><span>Preview stays on this device · no video is being uploaded</span><button onClick={closeCamera}><CameraOff size={15}/> Close camera</button></footer>
+    <p className="anubis-camera-disclaimer">Live preview is enabled. AI scene analysis is not connected yet; ANUBIS will not claim to understand this video until a vision model is integrated.</p>
+   </section>
+  </div>}
+  {visualAnswerOpen&&visualAnswer&&<div className="anubis-visual-overlay" role="dialog" aria-modal="true" aria-label="ANUBIS visual answer">
   <div className="anubis-visual-card">
    <div className="anubis-visual-top"><div><span className="anubis-visual-kicker"><Sparkles size={13}/> ANUBIS · LIVE INTELLIGENCE</span><h2>Here is what I found.</h2></div><button className="anubis-visual-close" onClick={()=>setVisualAnswerOpen(false)} aria-label="Close visual answer"><X size={18}/></button></div>
    <div className="anubis-visual-content"><MessageContent text={visualAnswer}/></div>

@@ -549,14 +549,14 @@ if (!hasSingleInstanceLock) {
       catch { callback(false); return; }
       if (requesterOrigin !== APP_ORIGIN) { callback(false); return; }
       const mediaTypes = Array.isArray(details.mediaTypes) ? details.mediaTypes : [];
-      if (permission === 'media' && mediaTypes.includes('audio') && !mediaTypes.includes('video')) { callback(true); return; }
+      if (permission === 'media' && mediaTypes.length === 1 && mediaTypes[0] === 'audio') { callback(true); return; }\n      if (permission === 'media' && mediaTypes.length === 1 && mediaTypes[0] === 'video') { callback(true); return; }
       if (permission === 'notifications') { callback(true); return; }
       callback(false);
     });
     session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin, details) => {
       if (requestingOrigin !== APP_ORIGIN) return false;
       if (permission === 'notifications') return true;
-      return permission === 'media' && details?.mediaType === 'audio';
+      return permission === 'media' && ['audio','video'].includes(details?.mediaType);
     });
     createWindow();
     const voiceShortcutRegistered = globalShortcut.register('CommandOrControl+Shift+Space', () => {
