@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('anubisDesktop', Object.freeze({
   synthesizeSpeech: (text, voice = 'paul') => ipcRenderer.invoke('anubis:tts', { text, voice }),
   openWebsiteSession: (url) => ipcRenderer.invoke('anubis:open-website-session', url),
   inspectWebsiteSession: (url) => ipcRenderer.invoke('anubis:inspect-website-session', url),
+  getSystemTelemetry: () => ipcRenderer.invoke('anubis:system-telemetry'),
   getComputerStatus: () => ipcRenderer.invoke('anubis:computer-status'),
   pairComputer: (code) => ipcRenderer.invoke('anubis:pair-computer', code),
   closeComputerSetup: () => ipcRenderer.send('anubis:close-computer-setup')
