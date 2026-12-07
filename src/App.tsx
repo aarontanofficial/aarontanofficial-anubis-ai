@@ -892,10 +892,10 @@ export default function App(){
  };
  useEffect(()=>{localStorage.setItem('anubis-research-tabs-v1',JSON.stringify(researchTabs.slice(0,12)));},[researchTabs]);
  const addResearchTab=async(rawUrl:string)=>{
-  let target:URL;try{target=new URL(/^https?:\\/\\//i.test(rawUrl)?rawUrl:'https://'+rawUrl);}catch{setResearchNote('Enter a valid website address.');return;}
+  let target:URL;try{target=new URL(/^https?:\/\//i.test(rawUrl)?rawUrl:'https://'+rawUrl);}catch{setResearchNote('Enter a valid website address.');return;}
   if(target.protocol!=='https:'||target.username||target.password){setResearchNote('Only secure HTTPS research pages can be opened.');return;}
   const url=target.toString();const id=target.origin+target.pathname;
-  setResearchTabs(tabs=>tabs.some(t=>t.id===id)?tabs:[...tabs,{id,title:target.hostname.replace(/^www\\./,''),url}].slice(-12));
+  setResearchTabs(tabs=>tabs.some(t=>t.id===id)?tabs:[...tabs,{id,title:target.hostname.replace(/^www\./,''),url}].slice(-12));
   setResearchUrl('');setResearchNote('Opening '+target.hostname+' in a secure ANUBIS browser session…');
   try{const result=await (window as any).anubisDesktop?.openWebsiteSession?.(url);setResearchNote(result?.opened?'Browser session opened. Sign in yourself if the website requires it.':'This action is available in ANUBIS Desktop only.');}
   catch(e){setResearchNote(e instanceof Error?e.message:'Could not open this website session.');}
