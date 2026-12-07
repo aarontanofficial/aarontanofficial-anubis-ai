@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const COMPUTER_AGENT_RESOURCE = 'computer/ANUBIS-Agent.exe';
 const PROTOCOL = 'anubis';
 const DEFAULT_APP_URL = 'https://aarontanofficial.github.io/aarontanofficial-anubis-ai/';
@@ -224,6 +225,57 @@ if (!hasSingleInstanceLock) {
   });
   app.on('open-url', (event, url) => { event.preventDefault(); handleDeepLink(url); });
   ipcMain.on('anubis:retry', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(APP_URL); });
+  function websitePartitionFor(origin) {
+    const digest = crypto.createHash('sha256').update(origin.toLowerCase()).digest('hex').slice(0, 24);
+    return 'persist:anubis-website-' + digest;
+  }
+  function openWebsiteSession(rawUrl, parent = mainWindow) {
+    let target;
+    try { target = new URL(rawUrl); } catch { throw new Error('Enter a valid website URL.'); }
+    if (target.protocol !== 'https:' || target.username || target.password) {
+      throw new Error('Only HTTPS website addresses are allowed. Do not put login credentials in the URL.');
+    }
+    const partition = websitePartitionFor(target.origin);
+    const child = new BrowserWindow({
+      width: 1280, height: 850, minWidth: 760, minHeight: 560,
+      parent: parent && !parent.isDestroyed() ? parent : undefined,
+      title: 'ANUBIS Website Session · ' + target.hostname,
+      backgroundColor: '#f4f6f8', autoHideMenuBar: true,
+      webPreferences: {
+        partition, nodeIntegration: false, contextIsolation: true,
+        sandbox: true, spellcheck: true
+      }
+    });
+    child.setMenuBarVisibility(false);
+    child.webContents.setWindowOpenHandler(({ url }) => {
+      try {
+        const popup = new URL(url);
+        if (popup.protocol === 'https:' && !popup.username && !popup.password) {
+          setImmediate(() => openWebsiteSession(popup.toString(), child));
+        }
+      } catch {}
+      return { action: 'deny' };
+    });
+    child.webContents.on('will-navigate', (event, url) => {
+      try {
+        const next = new URL(url);
+        if (next.protocol !== 'https:' || next.username || next.password) event.preventDefault();
+      } catch { event.preventDefault(); }
+    });
+    child.webContents.on('will-attach-webview', event => event.preventDefault());
+    child.once('ready-to-show', () => child.show());
+    void child.loadURL(target.toString());
+    return { opened: true, hostname: target.hostname, session: 'persistent-device-profile' };
+  }
+  ipcMain.handle('anubis:open-website-session', async (event, rawUrl) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Website session request rejected.');
+    const senderUrl = event.senderFrame?.url || '';
+    try { if (new URL(senderUrl).origin !== APP_ORIGIN) throw new Error(); }
+    catch { throw new Error('Website session request origin was rejected.'); }
+    if (typeof rawUrl !== 'string' || rawUrl.length > 2048) throw new Error('Website address is invalid.');
+    return openWebsiteSession(rawUrl);
+  });
+
   ipcMain.handle('anubis:computer-status', async (event) => {
     if (!setupWindow || event.sender !== setupWindow.webContents) throw new Error('Computer setup request rejected.');
     const configPath = path.join(app.getPath('appData'), 'ANUBIS', 'remote-device.json');
