@@ -19,6 +19,7 @@ let mainWindow = null;
 let setupWindow = null;
 let computerAgentProcess = null;
 let pendingAuthTarget = null;
+const websiteWindows = new Map();
 let quitting = false;
 app.setName('ANUBIS Desktop');
 if (process.platform === 'win32') app.setAppUserModelId('com.anubis.ai.desktop');
@@ -247,6 +248,22 @@ if (!hasSingleInstanceLock) {
       }
     });
     child.setMenuBarVisibility(false);
+    const siteState = { window: child, consoleErrors: [], failedLoads: [] };
+    websiteWindows.set(target.origin, siteState);
+    child.webContents.on('console-message', (_event, details) => {
+      if (details.level >= 2 && siteState.consoleErrors.length < 30) {
+        const message = String(details.message || '').replace(/(?:token|password|secret|authorization)=?[^&\\s]*/ig, '$1=[redacted]').slice(0, 300);
+        siteState.consoleErrors.push({ level: details.level, message });
+      }
+    });
+    child.webContents.on('did-fail-load', (_event, code, description, failedUrl, isMainFrame) => {
+      if (isMainFrame && siteState.failedLoads.length < 20) {
+        let safeUrl = '';
+        try { const u = new URL(failedUrl); safeUrl = u.origin + u.pathname; } catch {}
+        siteState.failedLoads.push({ code, description: String(description || '').slice(0, 180), url: safeUrl });
+      }
+    });
+    child.on('closed', () => { if (websiteWindows.get(target.origin) === siteState) websiteWindows.delete(target.origin); });
     child.webContents.setWindowOpenHandler(({ url }) => {
       try {
         const popup = new URL(url);
@@ -276,6 +293,49 @@ if (!hasSingleInstanceLock) {
     return openWebsiteSession(rawUrl);
   });
 
+  ipcMain.handle('anubis:inspect-website-session', async (event, rawUrl) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Website inspection request rejected.');
+    const senderUrl = event.senderFrame?.url || '';
+    try { if (new URL(senderUrl).origin !== APP_ORIGIN) throw new Error(); }
+    catch { throw new Error('Website inspection request origin was rejected.'); }
+    if (typeof rawUrl !== 'string' || rawUrl.length > 2048) throw new Error('Website address is invalid.');
+    let target;
+    try { target = new URL(rawUrl); } catch { throw new Error('Enter a valid HTTPS website address first.'); }
+    if (target.protocol !== 'https:' || target.username || target.password) throw new Error('Only HTTPS website addresses can be inspected.');
+    const state = websiteWindows.get(target.origin);
+    if (!state || state.window.isDestroyed() || state.window.webContents.isDestroyed()) {
+      throw new Error('No active ANUBIS session exists for this website. Open it and sign in first.');
+    }
+    const page = state.window;
+    if (page.isMinimized()) page.restore();
+    page.show();
+    page.focus();
+    const snapshot = await page.webContents.executeJavaScript(`(() => {
+      const clean = value => String(value || '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 240);
+      const title = clean(document.title);
+      const headings = Array.from(document.querySelectorAll('h1,h2,h3')).slice(0, 30).map(el => clean(el.innerText)).filter(Boolean);
+      const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 80).map(el => {
+        let url = ''; try { const u = new URL(el.href); url = u.origin + u.pathname; } catch {}
+        return { text: clean(el.innerText || el.getAttribute('aria-label')), url };
+      }).filter(x => x.url);
+      const forms = Array.from(document.forms).slice(0, 20).map((form, index) => ({
+        index, method: String(form.method || 'get').toUpperCase(),
+        action: (() => { try { const u = new URL(form.action || location.href); return u.origin + u.pathname; } catch { return ''; } })(),
+        fields: Array.from(form.elements).filter(el => el && el.tagName && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)).slice(0, 40).map(el => ({
+          name: clean(el.name || el.id || el.getAttribute('aria-label') || el.getAttribute('placeholder')),
+          type: clean(el.type || el.tagName.toLowerCase()), required: !!el.required,
+          valueCaptured: false
+        }))
+      }));
+      const bodyText = clean(document.body ? document.body.innerText : '');
+      return { title, url: location.origin + location.pathname, readyState: document.readyState,
+        headings, links, forms, visibleTextPreview: bodyText.slice(0, 1200),
+        counts: { links: document.querySelectorAll('a[href]').length, forms: document.forms.length, buttons: document.querySelectorAll('button,[role="button"]').length, images: document.images.length } };
+    })()`, true);
+    return { ok: true, hostname: target.hostname, inspectedAt: new Date().toISOString(), page: snapshot,
+      diagnostics: { consoleErrors: state.consoleErrors.slice(-20), failedLoads: state.failedLoads.slice(-20) },
+      safety: { passwordValuesRead: false, formValuesRead: false, formsSubmitted: false, dataSentToCloud: false } };
+  });
   ipcMain.handle('anubis:computer-status', async (event) => {
     if (!setupWindow || event.sender !== setupWindow.webContents) throw new Error('Computer setup request rejected.');
     const configPath = path.join(app.getPath('appData'), 'ANUBIS', 'remote-device.json');
