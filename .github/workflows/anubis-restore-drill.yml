@@ -92,12 +92,21 @@ jobs:
           DROP SCHEMA IF EXISTS public CASCADE;
           -- pg_dump includes CREATE SCHEMA public; let the dump create it.
           CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY);
           CREATE OR REPLACE FUNCTION auth.uid()
             RETURNS uuid
             LANGUAGE sql
             STABLE
             AS $$ SELECT NULL::uuid $$;
           SQL
+
+      - name: Seed synthetic Auth reference IDs for foreign keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          node cloudflare/backup/scripts/seed-auth-stubs.mjs "$RESTORE_SQL" > "$RUNNER_TEMP/auth-users.sql"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/auth-users.sql"
+          echo "AUTH_STUB_USERS_SQL=$RUNNER_TEMP/auth-users.sql" >> "$GITHUB_ENV"
 
       - name: Restore the encrypted database export
         shell: bash
@@ -113,17 +122,21 @@ jobs:
           POLICIES="$(psql "$TEST_DATABASE_URL" -Atqc "SELECT count(*) FROM pg_policies WHERE schemaname='public'")"
           RLS_TABLES="$(psql "$TEST_DATABASE_URL" -Atqc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity")"
           FOREIGN_KEYS="$(psql "$TEST_DATABASE_URL" -Atqc "SELECT count(*) FROM pg_constraint WHERE contype='f' AND connamespace='public'::regnamespace")"
+          AUTH_STUB_USERS="$(psql "$TEST_DATABASE_URL" -Atqc "SELECT count(*) FROM auth.users")"
           echo "Restored public tables: $TABLES"
           echo "Restored RLS policies: $POLICIES"
           echo "Tables with RLS enabled: $RLS_TABLES"
           echo "Restored foreign-key constraints: $FOREIGN_KEYS"
+          echo "Synthetic Auth reference IDs: $AUTH_STUB_USERS"
           [[ "$TABLES" -gt 0 ]]
           [[ "$POLICIES" -gt 0 ]]
           [[ "$RLS_TABLES" -gt 0 ]]
+          [[ "$FOREIGN_KEYS" -gt 0 ]]
+          [[ "$AUTH_STUB_USERS" -gt 0 ]]
 
       - name: Remove decrypted recovery data
         if: always()
         shell: bash
         run: |
-          rm -f "$RUNNER_TEMP/anubis-restore.sql"
+          rm -f "$RUNNER_TEMP/anubis-restore.sql" "$RUNNER_TEMP/auth-users.sql"
           rm -rf "$RUNNER_TEMP/anubis-backup"
