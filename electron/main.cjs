@@ -300,8 +300,20 @@ if (!hasSingleInstanceLock) {
     setupWindow.on('closed', () => { setupWindow = null; });
     void setupWindow.loadFile(path.join(__dirname, 'computer-setup.html'));
   }
-  function startComputerAgent() {
+  function computerBridgeListening(timeout = 350) {
+    return new Promise(resolve => {
+      const socket = net.createConnection({ host: '127.0.0.1', port: 17840 });
+      const finish = value => { socket.destroy(); resolve(value); };
+      socket.setTimeout(timeout);
+      socket.once('connect', () => finish(true));
+      socket.once('timeout', () => finish(false));
+      socket.once('error', () => finish(false));
+    });
+  }
+  async function startComputerAgent() {
     if (process.platform !== 'win32' || (computerAgentProcess && !computerAgentProcess.killed)) return;
+    // Reuse an already-running standalone agent instead of creating a duplicate poller.
+    if (await computerBridgeListening()) { console.info('[ANUBIS Computer Bridge] Existing local bridge detected.'); return; }
     const bundled = path.join(process.resourcesPath || '', COMPUTER_AGENT_RESOURCE);
     const development = path.join(__dirname, '..', 'desktop-runtime', 'ANUBIS-Agent.exe');
     const executable = fs.existsSync(bundled) ? bundled : development;
