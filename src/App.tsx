@@ -993,7 +993,7 @@ export default function App(){
      let heard='';
      for(let i=e.resultIndex;i<e.results.length;i++)heard+=' '+(e.results[i]?.[0]?.transcript||'');
      const normalized=heard.toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim();
-     if(/\bhello\s*(?:anubis|anubus)\b/.test(normalized)){
+     if(/\b(?:hey|hello)\s*(?:anubis|anubus)\b/.test(normalized)){
       stopped=true;setWakeNote('Wake word detected · opening voice interface');try{r.stop();}catch{}
       ((window as any).anubisDesktop?.wakeWindow?.());
       setVoiceOpen(true);
