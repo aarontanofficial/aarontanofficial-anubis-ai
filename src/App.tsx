@@ -435,7 +435,7 @@ export default function App(){
  const [browserStatus,setBrowserStatus]=useState('Checking browser capabilities…');
  const continuousVoiceRef=useRef(continuousVoice);
  useEffect(()=>{continuousVoiceRef.current=continuousVoice;},[continuousVoice]);
- const [wakeNote,setWakeNote]=useState('Off · enable to use “Hey, ANUBIS” wake word');
+ const [wakeNote,setWakeNote]=useState('Off · say “Hey, ANUBIS” or “Wake up, ANUBIS. Daddy’s home.”');
  const wakeRecognition=useRef<any>(null);
  const [permissionPrompt,setPermissionPrompt]=useState<''|'wake'|'continuous'|'snap'>('');
  const [permissionBusy,setPermissionBusy]=useState(false);
@@ -1041,12 +1041,14 @@ export default function App(){
    if(stopped)return;
    try{
     const r=new SR();wakeRecognition.current=r;r.lang='en-GB';r.continuous=true;r.interimResults=true;
-    r.onstart=()=>setWakeNote('Listening for “Hey, ANUBIS” · keep this tab open');
+    r.onstart=()=>setWakeNote('Listening for “Hey, ANUBIS” or “Wake up, ANUBIS. Daddy’s home.” · keep this tab open');
     r.onresult=(e:any)=>{
      let heard='';
      for(let i=e.resultIndex;i<e.results.length;i++)heard+=' '+(e.results[i]?.[0]?.transcript||'');
-     const normalized=heard.toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim();
-     if(/\b(?:hey|hello)\s*(?:anubis|anubus)\b/.test(normalized)){
+     const normalized=heard.toLowerCase().replace(/[’']/g,'').replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim();
+     const classicWake=/\b(?:hey|hello)\s*(?:anubis|anubus)\b/.test(normalized);
+     const daddyWake=/\bwake\s+up\s+anub(?:is|us)\s+daddys\s+home\b/.test(normalized);
+     if(classicWake||daddyWake){
       stopped=true;setWakeNote('Wake word detected · opening voice interface');try{r.stop();}catch{}
       ((window as any).anubisDesktop?.wakeWindow?.());
       setVoiceOpen(true);
