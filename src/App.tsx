@@ -420,6 +420,7 @@ export default function App(){
  const [remoteCode,setRemoteCode]=useState('');
  const [remoteNote,setRemoteNote]=useState('No remote PC paired yet');
  const [remoteBusy,setRemoteBusy]=useState(false);
+ const [remoteConfirmation,setRemoteConfirmation]=useState<{command:{type:string;app?:string;site?:string;query?:string};label:string}|null>(null);
  const [reminderTitle,setReminderTitle]=useState('');
  const [reminderDue,setReminderDue]=useState('');
  const [reminderBusy,setReminderBusy]=useState(false);
@@ -512,16 +513,24 @@ export default function App(){
   }catch(e){setRemoteNote(e instanceof Error?e.message:'Could not create a pairing code.');}
   finally{setRemoteBusy(false);}
  };
- const queueRemote=async(command:{type:string;app?:string;site?:string;query?:string},label:string)=>{
+ const queueRemote=(command:{type:string;app?:string;site?:string;query?:string},label:string)=>{
   if(!supabase||remoteBusy)return;
   const device=remoteDevices.find(d=>!d.revoked_at);
   if(!device){setRemoteNote('Pair your Windows PC first.');return;}
+  setRemoteConfirmation({command,label});
+ };
+ const confirmRemoteAction=async()=>{
+  if(!remoteConfirmation||!supabase||remoteBusy)return;
+  const pending=remoteConfirmation;
+  const device=remoteDevices.find(d=>!d.revoked_at);
+  if(!device){setRemoteConfirmation(null);setRemoteNote('Your Windows PC is no longer paired.');return;}
   setRemoteBusy(true);setRemoteNote('');
   try{
-   const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'enqueue',device_id:device.id,command}});
+   const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'enqueue',device_id:device.id,command:pending.command}});
    if(error)throw error;if(data?.error)throw new Error(data.error);
+   setRemoteConfirmation(null);
    await loadRemote();
-   setRemoteNote('Queued for '+device.device_name+': '+label+'. The PC must be awake and online.');
+   setRemoteNote('Confirmed and queued for '+device.device_name+': '+pending.label+'. The PC must be awake and online.');
   }catch(e){setRemoteNote(e instanceof Error?e.message:'Could not queue the remote command.');}
   finally{setRemoteBusy(false);}
  };
@@ -1088,6 +1097,20 @@ const addActionRequest=async()=>{
 
  return <>{isConfigured&&status==='Signed out'&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><AudioLines size={24}/></div><div className="eyebrow">SECURE WORKSPACE ACCESS</div><h2>Welcome back to <em>ANUBIS</em></h2><p>Sign in with Face ID if you have already registered a passkey. Otherwise, use your email magic link to get started.</p><button className="authpasskey" onClick={signInWithPasskey} disabled={passkeyBusy}>{passkeyBusy?'Waiting for Face ID…':<><Fingerprint size={19}/> Sign in with Passkey / Face ID</>}</button><div className="authdivider"><span>OR USE EMAIL MAGIC LINK</span></div><input type="email" value={email} onChange={e=>{setEmail(e.target.value);setMagicLinkSent(false);}} placeholder="you@example.com" autoComplete="email"/><button className="authsubmit" onClick={sendMagicLink} disabled={authBusy||!email.trim()}>{authBusy?'Sending link…':magicLinkSent?'Send another magic link':'Send magic link'}</button>{authNote&&<small className="authnote">{authNote}</small>}<small className="authfoot">First sign in with the email link, then register a passkey. Face ID stays on your iPhone; ANUBIS never receives your biometric data.</small></div></div>}{authUser&&magicLinkCallback&&<div className="authveil"><div className="authcard"><div className="brandmark authmark"><Fingerprint size={24}/></div><div className="eyebrow">EMAIL CONFIRMED</div><h2>Welcome to <em>ANUBIS</em></h2><p>Your email has been verified and this browser is signed in. You can continue using ANUBIS in Safari now. Registering a passkey is optional; the same iCloud-synced passkey can be used in Safari and the Home Screen app.</p><button className="authsubmit" onClick={()=>setMagicLinkCallback(false)}>Continue to ANUBIS</button><button className="authpasskey" onClick={registerPasskey} disabled={passkeyBusy}>{passkeyBusy?'Waiting for Face ID…':<><Fingerprint size={18}/> {magicLinkPasskeyReady?'Passkey registered':'Enable Face ID (optional)'}</>}</button>{passkeyNote&&<small className="authnote">{passkeyNote}</small>}</div></div>}
 
+  {remoteConfirmation&&<div className="permissionveil" role="dialog" aria-modal="true" aria-label="Confirm remote action">
+   <div className="permissiondialog">
+    <div className="permissionmark"><ShieldCheck size={22}/></div>
+    <div className="eyebrow">ANUBIS · ACTION CONFIRMATION</div>
+    <h2>May I proceed, Sir?</h2>
+    <p>ANUBIS is asking permission to perform this exact action on your paired Windows PC:</p>
+    <div className="permissionnotice"><Command size={16}/><span><b>{remoteConfirmation.label}</b><br/>This command will be sent to your paired PC and run by its allowlisted companion. Your PC must be awake and online.</span></div>
+    <p className="permissionnotice-copy">Only this action is authorised. ANUBIS will not run arbitrary commands or make other changes.</p>
+    <div className="permissionactions">
+     <button className="permissioncancel" onClick={()=>setRemoteConfirmation(null)} disabled={remoteBusy}>Cancel</button>
+     <button className="authsubmit" onClick={()=>void confirmRemoteAction()} disabled={remoteBusy}>{remoteBusy?'Sending approval…':'Approve this action'}</button>
+    </div>
+   </div>
+  </div>}
   {permissionPrompt&&<div className="permissionveil"><div className="permissiondialog"><div className="permissionmark"><ShieldCheck size={22}/></div><div className="eyebrow">ANUBIS · PERMISSION REQUEST</div><h2>{permissionPrompt==='wake'?'Enable “Hey, ANUBIS”?':permissionPrompt==='snap'?'Enable finger-snap wake?':'Enable continuous conversation?'}</h2><p>{permissionPrompt==='wake'?'ANUBIS will keep speech recognition active while this PWA is open and your device is awake, listening for the wake phrase “Hey, ANUBIS”. Your browser may process recognition audio using its speech service.':permissionPrompt==='snap'?'ANUBIS will continuously analyse microphone sound locally for one finger snap. It will not record, store or upload this audio. Listening works only while the PWA remains open and iOS allows microphone capture.':'ANUBIS will listen again after each spoken reply. The microphone is used during those listening sessions, and you can say “Okay, ANUBIS, go back to sleep” to stop.'}</p><div className="permissionnotice"><Mic size={16}/><span>Next, your browser will ask whether ANUBIS may use this device’s microphone. You can deny access or revoke it later in browser settings.</span></div>{permissionError&&<small className="permissionerror">{permissionError}</small>}<div className="permissionactions"><button className="permissioncancel" onClick={()=>{setPermissionPrompt('');setPermissionError('');}} disabled={permissionBusy}>Not now</button><button className="authsubmit" onClick={confirmVoicePermission} disabled={permissionBusy}>{permissionBusy?'Waiting for permission…':'Continue & allow microphone'}</button></div></div></div>}
   {voiceOpen&&<div className="voiceveil"><div className="voice-screen"><button className="voice-close" onClick={()=>{recognition.current?.stop();finishVoiceRecording();stopSpeech();setListening(false);setSpeaking(false);setVoiceOpen(false);}}>×</button><div className="eyebrow">ANUBIS · VOICE INTERFACE</div><AnubisHologram compact speaking={speaking} listening={listening} thinking={busy} onActivate={()=>listening?recognition.current?.stop():startVoice()}/><h2>{listening?'I’m listening':busy?'Thinking through your request':'Ready when you are'}</h2><p className="voice-state">{listening?'Speak naturally. I’m listening to your command.':busy?'ANUBIS is processing your request…':'Tap the orb to start speaking'}</p>{voiceTranscript&&<div className="voice-transcript"><small>YOU SAID</small><p>{voiceTranscript}</p></div>}{messages.filter(m=>m.role==='assistant').slice(-1).map((m,i)=><div className="voice-response" key={i}><small>ANUBIS</small><p>{m.text}</p></div>)}<button className="voice-start" onClick={()=>voiceRecording?finishVoiceRecording():listening?recognition.current?.stop():startVoice()} disabled={busy||voiceTranscribing}>{voiceRecording?<><MicOff size={17}/> Stop recording</>:listening?<><MicOff size={17}/> Stop listening</>:voiceTranscribing?<><AudioLines size={17}/> Processing voice…</>:<><Mic size={17}/> {voiceTranscript?'Speak again':'Start talking'}</>}</button><small className="voice-privacy">On iPhone, tap Start talking, speak, then tap Stop recording. ANUBIS transcribes the recording securely and processes your command. Keep this screen open.</small></div></div>}
  <div className="shell"><div className={"sidebar-scrim "+(sidebarOpen?"visible":"")} onClick={()=>setSidebarOpen(false)} /><aside className={"sidebar "+(sidebarOpen?"sidebar-open":"")}><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
