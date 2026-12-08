@@ -260,6 +260,11 @@ button,a,.card,.overview-tile,.nav,.quick,.iconbtn,.micbtn{transition-duration:.
 .page-settings #passkey-card{grid-column:1/-1;order:2}
 
 
+
+.permissionnotice-copy{margin:10px 0 0!important;padding:0 2px;color:#60798a;font-size:10px!important}
+.permissiondialog .permissionnotice b{display:inline-block;margin-bottom:4px;color:#17314c;font-size:12px}
+.permissiondialog .permissionnotice{font-size:11px;line-height:1.65}
+
 /* Explicit consent before enabling microphone-driven ANUBIS features */
 .permissionveil{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:#061b2acc;backdrop-filter:blur(12px)}
 .permissiondialog{width:min(460px,100%);padding:28px;border:1px solid #b9d4e1;border-radius:18px;background:linear-gradient(145deg,#fff,#edf5f8);box-shadow:0 26px 90px #061b2a66;color:#142b39}
