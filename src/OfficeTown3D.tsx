@@ -4,6 +4,7 @@ import * as THREE from 'three';
 export type OfficeAgentVisual = { id:string; name:string; role:string; description:string };
 export type OfficeProjectVisual = { id:string; name:string; description?:string|null; repository_url?:string|null; status:string; source_type:string };
 type WeatherVisual = { label:string; temperature:number|null; code:number|null; location:string; loading:boolean; refresh:()=>void };
+const TOWN_PALETTE=['#d6a06b','#7baecb','#83b996','#b49ad0','#d58c87'];
 type Props = {
  agents: OfficeAgentVisual[]; projects: OfficeProjectVisual[]; weather: WeatherVisual;
  selectedProject:string; setSelectedProject:(id:string)=>void; selected:string; onSelect:(id:any)=>void;
@@ -50,12 +51,11 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
   [[-8,-5],[-6,5],[7,-5],[8,5],[-9,1],[9,1]].forEach(([x,z])=>tree(x,z));
   for(const x of [-10,10]){const pole=box(scene,.07,2.5,.07,'#53606a',x,1.15,0);box(scene,.5,.1,.35,'#f5dca0',x,2.42,0, new THREE.MeshStandardMaterial({color:'#f7e4b5',emissive:'#e6b45d',emissiveIntensity:night?2:.25}));}
   const positions:[number,number][]=[[-5.3,-3.3],[0,-3.3],[5.3,-3.3],[-2.65,3.45],[2.65,3.45]];
-  const palette=['#d6a06b','#7baecb','#83b996','#b49ad0','#d58c87'];
   const buildings:THREE.Group[]=[],workers:THREE.Group[]=[],desks:THREE.Group[]=[];
   const clickable:THREE.Object3D[]=[];
   const makeWorker=(parent:THREE.Object3D,i:number)=>{
    const worker=new THREE.Group();parent.add(worker);
-   const suit=mat(palette[i%palette.length],.58),skin=mat('#e6b894'),hair=mat('#303943'),shoe=mat('#35414a');
+   const suit=mat(TOWN_PALETTE[i%palette.length],.58),skin=mat('#e6b894'),hair=mat('#303943'),shoe=mat('#35414a');
    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.38,4,8),suit);torso.position.y=.8;torso.castShadow=true;worker.add(torso);
    const head=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),skin);head.position.y=1.32;head.castShadow=true;worker.add(head);
    const cap=new THREE.Mesh(new THREE.SphereGeometry(.185,12,8,0,Math.PI*2,0,Math.PI*.48),hair);cap.position.set(0,1.37,-.01);worker.add(cap);
@@ -161,7 +161,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
    <div className="office3d-topline"><span>ANUBIS · TOWN VIEW</span><b><i/> LIVE WORKSPACE</b></div>
    <div className="office3d-canvas" ref={mount}/>
    <div className="office3d-floor-label">MINIATURE OFFICE TOWN · {projects.length} PROJECTS · {agents.length} SPECIALISTS</div>
-   <div className="office3d-agent-strip">{agents.map((a,i)=><button key={a.id} className={selected===a.id?'active':''} onClick={()=>onSelect(a.id)}><span style={{background:palette[i%palette.length]}}/>{a.name}</button>)}</div>
+   <div className="office3d-agent-strip">{agents.map((a,i)=><button key={a.id} className={selected===a.id?'active':''} onClick={()=>onSelect(a.id)}><span style={{background:TOWN_PALETTE[i%palette.length]}}/>{a.name}</button>)}</div>
    <div className="office3d-project-shelf"><b>CONNECTED GITHUB PROJECTS · {projects.length}</b>{projects.length?projects.map(p=><a key={p.id} href={p.repository_url||undefined} target={p.repository_url?'_blank':undefined} rel="noreferrer" onClick={e=>{e.preventDefault();setSelectedProject(p.id);}} className={selectedProject===p.id?'selected':''}><i/><span>{p.name}</span><small>{p.status||'connected'}</small></a>):<small>No repositories connected. Add them in Projects first.</small>}</div>
   </section>
   <aside className="office3d-chat"><header><div><small>OFFICE TOWN / #{current.id}</small><h3>{current.name}</h3></div><span className={busy?'working':'online'}>{busy?'WORKING':'READY'}</span></header>
