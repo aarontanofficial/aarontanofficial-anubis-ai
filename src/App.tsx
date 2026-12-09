@@ -451,17 +451,31 @@ export default function App(){
  const [cameraOpen,setCameraOpen]=useState(false);
  const [cameraBusy,setCameraBusy]=useState(false);
  const [cameraError,setCameraError]=useState('');
+ const [visionFrameStatus,setVisionFrameStatus]=useState('');
  const [cameraStream,setCameraStream]=useState<MediaStream|null>(null);
  const cameraVideo=useRef<HTMLVideoElement|null>(null);
  useEffect(()=>{if(cameraVideo.current)cameraVideo.current.srcObject=cameraStream;},[cameraStream]);
  useEffect(()=>()=>{cameraStream?.getTracks().forEach(track=>track.stop());},[cameraStream]);
+ const captureVisionFrame=()=>{
+  const video=cameraVideo.current;
+  if(!video||!video.videoWidth||!video.videoHeight){setVisionFrameStatus('Camera feed is not ready yet.');return;}
+  const frame=document.createElement('canvas');
+  frame.width=video.videoWidth;frame.height=video.videoHeight;
+  const context=frame.getContext('2d');
+  if(!context){setVisionFrameStatus('Could not capture the current frame.');return;}
+  context.drawImage(video,0,0,frame.width,frame.height);
+  // Capture remains local in memory; this release does not upload it or claim AI recognition.
+  const localFrame=frame.toDataURL('image/jpeg',.82);
+  setVisionFrameStatus('Frame captured locally · '+frame.width+' × '+frame.height+' · AI object recognition is not connected yet.');
+  void localFrame;
+ };
  const closeCamera=()=>{
   cameraStream?.getTracks().forEach(track=>track.stop());
   setCameraStream(null);setCameraOpen(false);setCameraBusy(false);setCameraError('');
  };
  const openCamera=async()=>{
   if(cameraStream){setCameraOpen(true);return;}
-  setCameraError('');
+  setCameraError('');setVisionFrameStatus('');
   if(!window.isSecureContext){setCameraError('Camera access requires the secure HTTPS ANUBIS website or ANUBIS Desktop.');setCameraOpen(true);return;}
   if(!navigator.mediaDevices?.getUserMedia){setCameraError('This browser does not provide camera access. Try the latest Safari, Edge or Chrome.');setCameraOpen(true);return;}
   setCameraOpen(true);setCameraBusy(true);
@@ -757,6 +771,7 @@ export default function App(){
   const cameraStop=/\b(?:close|stop|turn off|deactivate)\s+(?:the\s+)?(?:camera|vision)\b/i.test(q);
   if(cameraStart){setInput('');setMessages(m=>[...m,{role:'user',text:q},{role:'assistant',text:'Opening the camera now. Your video stays on this device; it is not being uploaded.'}]);void openCamera();return;}
   if(cameraStop){setInput('');closeCamera();setMessages(m=>[...m,{role:'user',text:q},{role:'assistant',text:'Camera closed. Video capture has stopped.'}]);return;}
+  if(cameraStream&&/\\b(?:analyze this|scan this|capture a frame|capture frame)\\b/i.test(q)){setInput('');captureVisionFrame();setMessages(m=>[...m,{role:'user',text:q},{role:'assistant',text:'I captured the current camera frame locally. The holographic HUD is active, but object recognition is not connected in this build.'}]);return;}
   setInput('');setMessages(m=>[...m,{role:'user',text:q}]);setBusy(true);
   try{
    const remoteIntents=parseRemoteCommands(q);   if(/\b(?:check|show|report|status|summari[sz]e)\b.*\b(?:ahba|installation tally|tally)\b/i.test(q)){
@@ -1301,12 +1316,21 @@ const addActionRequest=async()=>{
   {cameraOpen&&<div className="anubis-camera-overlay" role="dialog" aria-modal="true" aria-label="ANUBIS camera">
    <section className="anubis-camera-panel">
     <header><div><span className="anubis-camera-kicker"><i/> LOCAL CAMERA</span><h2>ANUBIS Vision</h2></div><button onClick={closeCamera} aria-label="Close camera"><X size={19}/></button></header>
-    <div className="anubis-camera-preview">
+    <div className="anubis-camera-preview anubis-vision-stage">
      {cameraStream?<video ref={cameraVideo} autoPlay playsInline muted/>:<div className="anubis-camera-placeholder"><Camera size={34}/><b>{cameraBusy?'Requesting camera permission…':'Camera is not active'}</b><span>{cameraError||'Allow camera access when your browser asks.'}</span>{!cameraBusy&&<button onClick={()=>void openCamera()}>Try again</button>}</div>}
-     {cameraStream&&<span className="anubis-camera-live"><i/> CAMERA ACTIVE</span>}
+     {cameraStream&&<span className="anubis-camera-live"><i/> LIVE OPTICAL FEED</span>}
+     {cameraStream&&<div className="anubis-vision-hud" aria-hidden="true">
+      <div className="anubis-vision-grid"/>
+      <div className="anubis-vision-reticle"><i/><b/><span/></div>
+      <div className="anubis-vision-corners"><i/><i/><i/><i/></div>
+      <div className="anubis-vision-readout anubis-vision-readout-left"><b>ANUBIS / VISION</b><span>OPTICAL INPUT · LOCAL</span><span>TRACKING: STANDBY</span></div>
+      <div className="anubis-vision-readout anubis-vision-readout-right"><b>HOLOGRAPHIC HUD</b><span>SCAN LAYER: ACTIVE</span><span>OBJECT AI: NOT CONNECTED</span></div>
+      <div className="anubis-vision-scanline"/>
+      <div className="anubis-vision-bottomline"><span>LIVE CAMERA</span><span>NO VIDEO UPLOAD</span><span>HUD DEMONSTRATION</span></div>
+     </div>}
     </div>
-    <footer><span>Preview stays on this device · no video is being uploaded</span><button onClick={closeCamera}><CameraOff size={15}/> Close camera</button></footer>
-    <p className="anubis-camera-disclaimer">Live preview is enabled. AI scene analysis is not connected yet; ANUBIS will not claim to understand this video until a vision model is integrated.</p>
+    <footer className="anubis-vision-footer"><span>{visionFrameStatus||'Camera feed stays on this device · no video is uploaded'}</span><div>{cameraStream&&<button onClick={captureVisionFrame}><Sparkles size={15}/> Capture frame</button>}<button onClick={closeCamera}><CameraOff size={15}/> Close vision</button></div></footer>
+    <p className="anubis-camera-disclaimer">Holographic scan graphics are visual overlays, not detected objects. A vision AI model must be connected before ANUBIS can identify or describe what the camera sees.</p>
    </section>
   </div>}
   {visualAnswerOpen&&visualAnswer&&<div className="anubis-visual-overlay" role="dialog" aria-modal="true" aria-label="ANUBIS visual answer">
