@@ -726,6 +726,16 @@ html.anubis-desktop-app .anubis-command-dock button.core-mic.active{background:#
 html.anubis-desktop-app .anubis-command-dock button.core-send{border-color:#b8944b;background:#211d14;color:#efd18c}
 html.anubis-desktop-app .anubis-command-dock button:disabled{opacity:.35;cursor:not-allowed}
 html.anubis-desktop-app .anubis-standby-foot{display:flex;justify-content:space-between;width:100%;max-width:1180px;margin-top:14px;color:#52616c;font-size:8px;letter-spacing:1.5px}
+
+/* Desktop voice stays in the command room: no modal Talk page. */
+html.anubis-desktop-app .voiceveil{display:none!important}
+html.anubis-desktop-app .desktop-live-exchange{position:absolute;z-index:4;left:50%;bottom:16%;transform:translateX(-50%);width:min(640px,76vw);max-height:112px;overflow:auto;padding:12px 16px;border:1px solid #36d8f44a;background:linear-gradient(120deg,#0b151deF,#101c24ed);box-shadow:0 12px 34px #0008,inset 0 1px #ffffff0b;backdrop-filter:blur(16px);text-align:left}
+html.anubis-desktop-app .desktop-live-exchange>div+div{margin-top:7px;padding-top:7px;border-top:1px solid #ffffff12}
+html.anubis-desktop-app .desktop-live-exchange small{display:block;margin-bottom:4px;color:#55dced;font-size:8px;font-weight:800;letter-spacing:1.7px}
+html.anubis-desktop-app .desktop-live-exchange p{margin:0;color:#d7e3e8;font-size:11px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+html.anubis-desktop-app .anubis-core-caption{bottom:5%}
+@media(max-height:760px){html.anubis-desktop-app .desktop-live-exchange{bottom:17%;max-height:86px;width:min(580px,72vw)}html.anubis-desktop-app .anubis-core-caption{bottom:4%}}
+
 @keyframes anubisPulse{50%{opacity:.35;transform:scale(.78)}}
 @keyframes anubisOrbit{to{transform:rotate(360deg)}}
 @media(max-width:900px){html.anubis-desktop-app .desktop-global-brand{min-width:120px!important}html.anubis-desktop-app .desktop-global-bar nav button{padding:8px!important;font-size:8px!important}html.anubis-desktop-app .anubis-core-stage{width:74vw;height:74vw;min-height:300px}html.anubis-desktop-app .anubis-standby-foot{display:none}}
