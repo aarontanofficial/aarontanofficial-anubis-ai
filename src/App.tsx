@@ -1124,7 +1124,7 @@ const addActionRequest=async()=>{
    <button className={activePanel==='settings'?'active':''} onClick={()=>setActivePanel('settings')}><Settings2 size={15}/> SYSTEM</button>
   </nav>
   <div className="desktop-global-status"><i/> {busy?'PROCESSING':listening?'LISTENING':speaking?'SPEAKING':'ONLINE'}<small>{desktopClock.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',hour12:true})}</small></div>
- </header>}<div className={"sidebar-scrim "+(sidebarOpen?"visible":"")} onClick={()=>setSidebarOpen(false)} /><aside className={"sidebar "+(sidebarOpen?"sidebar-open":"")}><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
+ </header>}{!desktopMode&&<><div className={"sidebar-scrim "+(sidebarOpen?"visible":"")} onClick={()=>setSidebarOpen(false)} /><aside className={"sidebar "+(sidebarOpen?"sidebar-open":"")}><div className="brand"><div className="brandmark"><AudioLines size={23}/></div><div><b>ANUBIS</b><small>PERSONAL INTELLIGENCE</small></div></div>
  <div className="navlabel">WORKSPACE</div>
  <button className={'nav '+(activePanel==='overview'?'active':'')} onClick={()=>{setActivePanel('overview');setSidebarOpen(false);}}><LayoutDashboard size={17}/> Overview</button>
  <button className={'nav '+(activePanel==='morning'?'active':'')} onClick={()=>{setActivePanel('morning');setSidebarOpen(false);}}><CalendarClock size={17}/> Morning Brief</button>
@@ -1138,7 +1138,7 @@ const addActionRequest=async()=>{
  <button className={'nav '+((activePanel as string)==='actions'?'active':'')} onClick={()=>{setActivePanel('actions');setSidebarOpen(false);}}><Command size={17}/> Action center</button>
  <button className={'nav '+((activePanel as string)==='settings'?'active':'')} onClick={()=>{setActivePanel('settings');setSidebarOpen(false);}}><SlidersHorizontal size={17}/> Settings</button>
  <div className="navlabel spaced">CONNECTED SOURCES</div><div className="source"><Github size={17}/><span>GitHub</span><i>{projects.some(p=>p.source_type==='github')?'Connected':'Not connected'}</i></div><div className="source"><Zap size={17}/><span>Supabase</span><i>{isConfigured?'Connected':'Pending'}</i></div>
- <div className="sidebarbottom"><div className="security"><ShieldCheck size={17}/><div><b>Balanced autonomy</b><small>Approval for sensitive actions</small></div></div><button className="nav" onClick={()=>setVoice(v=>!v)}>{voice?<Volume2 size={17}/>:<VolumeX size={17}/>} Voice {voice?'on':'off'}</button><button className="nav" onClick={()=>{void supabase?.auth.signOut();}}><Settings2 size={17}/> Sign out</button><div className="profile"><div className="avatar">A</div><div><b>ANUBIS Operator</b><small>{status}</small></div><ChevronDown size={15}/></div></div></aside>
+ <div className="sidebarbottom"><div className="security"><ShieldCheck size={17}/><div><b>Balanced autonomy</b><small>Approval for sensitive actions</small></div></div><button className="nav" onClick={()=>setVoice(v=>!v)}>{voice?<Volume2 size={17}/>:<VolumeX size={17}/>} Voice {voice?'on':'off'}</button><button className="nav" onClick={()=>{void supabase?.auth.signOut();}}><Settings2 size={17}/> Sign out</button><div className="profile"><div className="avatar">A</div><div><b>ANUBIS Operator</b><small>{status}</small></div><ChevronDown size={15}/></div></div></aside></>}
  <main className={`main page-${activePanel}`}><header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GROQ PERSONAL AI</div><h1>{({overview:<>Good day. <em>Welcome back.</em></>,morning:<>Your <em>morning brief.</em></>,chat:<>Your personal <em>AI assistant.</em></>,projects:<>Project <em>intelligence.</em></>,reports:<>Your <em>reports.</em></>,tasks:<>Tasks & <em>reminders.</em></>,actions:<>Action <em>center.</em></>,settings:<>Operator <em>settings.</em></>,meetings:<>Meeting <em>assistant.</em></>,office:<>Office <em>agents.</em></>,research:<>Research <em>workspace.</em></>} as any)[activePanel]}</h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
  {activePanel==='research'?<section className="research-page">
   <div className="settings-intro"><span className="eyebrow">ANUBIS · RESEARCH DESK</span><h2>Research <em>workspace</em></h2><p>Ask ANUBIS to investigate a subject, then open source pages in separate, persistent browser sessions. Website sign-in and sensitive actions remain under your control.</p></div>
@@ -1191,18 +1191,6 @@ const addActionRequest=async()=>{
   </div>
  </section>:<>
  {activePanel==='overview'?(desktopMode?<section className="desktop-os">
-  <header className="desktop-command-header">
-   <div className="desktop-os-brand"><span className="desktop-os-mark"><AudioLines size={22}/></span><span><b>ANUBIS</b><small>AI COMMAND SYSTEM</small></span></div>
-   <nav className="desktop-os-nav" aria-label="ANUBIS command navigation">
-    <button className={activePanel==='overview'?'active':''} onClick={()=>setActivePanel('overview')} title="Command dashboard"><LayoutDashboard size={16}/><span>COMMAND</span></button>
-    <button className={(activePanel as string)==='chat'?'active':''} onClick={()=>setActivePanel('chat')} title="AI assistant"><MessageSquare size={16}/><span>CHAT</span></button>
-    <button className={(activePanel as string)==='research'?'active':''} onClick={()=>setActivePanel('research')} title="Research workspace"><Search size={16}/><span>RESEARCH</span></button>
-    <button className={(activePanel as string)==='projects'?'active':''} onClick={()=>setActivePanel('projects')} title="Project registry"><Github size={16}/><span>PROJECTS</span></button>
-    <button className={(activePanel as string)==='settings'?'active':''} onClick={()=>setActivePanel('settings')} title="Website access and system settings"><Settings2 size={16}/><span>SETTINGS</span></button>
-    <button className={(activePanel as string)==='actions'?'active':''} onClick={()=>setActivePanel('actions')} title="Notifications and approvals"><ShieldCheck size={16}/><span>ALERTS</span></button>
-   </nav>
-   <div className="desktop-os-clock"><b>{desktopClock.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',hour12:true})}</b><small>{desktopClock.toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'2-digit',year:'numeric'})}</small></div>
-  </header>
   <div className="desktop-os-grid">
    <aside className="desktop-os-left">
     <section className="desktop-hud-card desktop-status-card">
