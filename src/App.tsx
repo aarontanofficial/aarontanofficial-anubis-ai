@@ -1139,7 +1139,7 @@ const addActionRequest=async()=>{
  <button className={'nav '+((activePanel as string)==='settings'?'active':'')} onClick={()=>{setActivePanel('settings');setSidebarOpen(false);}}><SlidersHorizontal size={17}/> Settings</button>
  <div className="navlabel spaced">CONNECTED SOURCES</div><div className="source"><Github size={17}/><span>GitHub</span><i>{projects.some(p=>p.source_type==='github')?'Connected':'Not connected'}</i></div><div className="source"><Zap size={17}/><span>Supabase</span><i>{isConfigured?'Connected':'Pending'}</i></div>
  <div className="sidebarbottom"><div className="security"><ShieldCheck size={17}/><div><b>Balanced autonomy</b><small>Approval for sensitive actions</small></div></div><button className="nav" onClick={()=>setVoice(v=>!v)}>{voice?<Volume2 size={17}/>:<VolumeX size={17}/>} Voice {voice?'on':'off'}</button><button className="nav" onClick={()=>{void supabase?.auth.signOut();}}><Settings2 size={17}/> Sign out</button><div className="profile"><div className="avatar">A</div><div><b>ANUBIS Operator</b><small>{status}</small></div><ChevronDown size={15}/></div></div></aside></>}
- <main className={`main page-${activePanel}`}><header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GROQ PERSONAL AI</div><h1>{({overview:<>Good day. <em>Welcome back.</em></>,morning:<>Your <em>morning brief.</em></>,chat:<>Your personal <em>AI assistant.</em></>,projects:<>Project <em>intelligence.</em></>,reports:<>Your <em>reports.</em></>,tasks:<>Tasks & <em>reminders.</em></>,actions:<>Action <em>center.</em></>,settings:<>Operator <em>settings.</em></>,meetings:<>Meeting <em>assistant.</em></>,office:<>Office <em>agents.</em></>,research:<>Research <em>workspace.</em></>} as any)[activePanel]}</h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
+ <main className={`main page-${activePanel}`}>{!desktopMode&&<header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21}/></button><div><div className="eyebrow"><span className="pulse"/> SYSTEM ONLINE <span className="sep">/</span> GROQ PERSONAL AI</div><h1>{({overview:<>Good day. <em>Welcome back.</em></>,morning:<>Your <em>morning brief.</em></>,chat:<>Your personal <em>AI assistant.</em></>,projects:<>Project <em>intelligence.</em></>,reports:<>Your <em>reports.</em></>,tasks:<>Tasks & <em>reminders.</em></>,actions:<>Action <em>center.</em></>,settings:<>Operator <em>settings.</em></>,meetings:<>Meeting <em>assistant.</em></>,office:<>Office <em>agents.</em></>,research:<>Research <em>workspace.</em></>} as any)[activePanel]}</h1></div><div className="headeractions"><span className="autonomy"><ShieldCheck size={14}/> {autonomy} autonomy</span><button className="iconbtn" title="Refresh workspace" onClick={()=>void loadWorkspace()}><RefreshCw size={18}/></button><button className="iconbtn" title="Help"><CircleHelp size={18}/></button></div></header>
  {activePanel==='research'?<section className="research-page">
   <div className="settings-intro"><span className="eyebrow">ANUBIS · RESEARCH DESK</span><h2>Research <em>workspace</em></h2><p>Ask ANUBIS to investigate a subject, then open source pages in separate, persistent browser sessions. Website sign-in and sensitive actions remain under your control.</p></div>
   <div className="research-layout">
@@ -1190,70 +1190,26 @@ const addActionRequest=async()=>{
    </div>
   </div>
  </section>:<>
- {activePanel==='overview'?(desktopMode?<section className="desktop-os">
-  <div className="desktop-os-grid">
-   <aside className="desktop-os-left">
-    <section className="desktop-hud-card desktop-status-card">
-     <div className="desktop-panel-heading"><span>01 / SYSTEM STATUS</span><b><i/> ONLINE</b></div>
-     <div className="desktop-status-emblem"><span>☥</span><div><b>ANUBIS CORE</b><small>{status==='Workspace connected'?'WORKSPACE CONNECTED':status.toUpperCase()}</small></div></div>
-     <div className="desktop-telemetry-metric"><div><span>CPU UTILIZATION</span><b>{desktopTelemetry?.cpuPercent==null?'—':desktopTelemetry.cpuPercent+'%'}</b></div><div className="desktop-meter"><i style={{width:(desktopTelemetry?.cpuPercent??0)+'%'}}/></div><small>{desktopTelemetry?.cpuClockMhz?desktopTelemetry.cpuClockMhz+' MHz average clock':'Sampling processor'}</small></div>
-     <div className="desktop-telemetry-metric"><div><span>MEMORY USAGE</span><b>{desktopTelemetry?.ramPercent==null?'—':desktopTelemetry.ramPercent+'%'}</b></div><div className="desktop-meter cyan"><i style={{width:(desktopTelemetry?.ramPercent??0)+'%'}}/></div><small>{desktopTelemetry?.ramUsedBytes!=null?(desktopTelemetry.ramUsedBytes/1073741824).toFixed(1)+' GB used / '+(desktopTelemetry.ramTotalBytes/1073741824).toFixed(1)+' GB total':'Reading physical memory'}</small></div>
-     <div className="desktop-uptime-row"><span>SYSTEM UPTIME</span><b>{desktopTelemetry?.uptimeSeconds!=null?Math.floor(desktopTelemetry.uptimeSeconds/86400)+'d '+Math.floor(desktopTelemetry.uptimeSeconds%86400/3600)+'h '+Math.floor(desktopTelemetry.uptimeSeconds%3600/60)+'m':'—'}</b></div>
-    </section>
-    <section className="desktop-hud-card desktop-network-card">
-     <div className="desktop-panel-heading"><span>02 / NETWORK MONITOR</span><b className={desktopTelemetry?.networkStatus==='CONNECTED'?'good':''}><i/> {desktopTelemetry?.networkStatus||'CHECKING'}</b></div>
-     <div className="desktop-network-stats"><div><span>↓ DOWNLOAD</span><b>{formatRate(desktopTelemetry?.networkDownloadBps)}</b></div><div><span>↑ UPLOAD</span><b>{formatRate(desktopTelemetry?.networkUploadBps)}</b></div></div>
-     <div className="desktop-network-row"><span>ANUBIS CLOUD</span><b><i className="online-dot"/> {isConfigured?'AVAILABLE':'NOT CONFIGURED'}</b></div>
-     <div className="desktop-network-row"><span>GITHUB WORKSPACE</span><b>{projects.some(p=>p.source_type==='github')?'CONNECTED':'NOT CONNECTED'}</b></div>
-     <small className="desktop-hud-note">Network throughput is sampled from active Windows adapters. Latency is not currently measured.</small>
-    </section>
-    <section className="desktop-hud-card desktop-agent-card">
-     <div className="desktop-panel-heading"><span>03 / QUICK INTELLIGENCE</span><BrainCircuit size={15}/></div>
-     <p>Request a project-wide briefing, review repository activity, or ask ANUBIS to prepare an action plan.</p>
-     <button onClick={requestReport}><FileText size={14}/> PREPARE INTELLIGENCE REPORT</button>
-    </section>
-   </aside>
-   <section className="desktop-os-center">
-    <div className="desktop-core-topline"><span><i/> CENTRAL INTELLIGENCE CORE</span><b>ANUBIS / MK-II</b></div>
-    <div className="desktop-os-guardian"><AnubisHologram onActivate={()=>{setVoiceOpen(true);startVoice();}} speaking={speaking} listening={listening||voiceRecording} thinking={busy}/></div>
-    <div className="desktop-os-core-caption"><b>THE GUARDIAN IS ONLINE</b><span>CYBERNETIC INTERFACE · VOICE & COMMAND READY</span></div>
-    <div className="desktop-core-readouts"><span><i/> AI ENGINE <b>GROQ</b></span><span><i/> LOCAL VOICE <b>{localVoiceConnection==='Connected · Pocket TTS · Paul primary'?'PAUL READY':'STANDBY'}</b></span><span><i/> AUTONOMY <b>BALANCED</b></span></div>
-   </section>
-   <aside className="desktop-os-right">
-    <section className="desktop-hud-card desktop-operations-card">
-     <div className="desktop-panel-heading"><span>04 / INTELLIGENT OPERATIONS</span><b>4 MODULES</b></div>
-     <div className="desktop-operation-grid">
-      <button onClick={()=>setActivePanel('chat')}><MessageSquare size={17}/><b>CHAT</b><small>Converse</small></button>
-      <button onClick={()=>{setActivePanel('chat');setInput('Help me create a document or content draft. Ask me for any missing details.');}}><FileText size={17}/><b>CREATE</b><small>Draft content</small></button>
-      <button onClick={()=>{setActivePanel('chat');setInput('Analyze my connected projects and summarize the most important findings.');}}><BrainCircuit size={17}/><b>ANALYZE</b><small>Find insights</small></button>
-      <button onClick={()=>setActivePanel('actions')}><Zap size={17}/><b>AUTOMATE</b><small>Action center</small></button>
-     </div>
-    </section>
-    <section className="desktop-hud-card desktop-tasks-card">
-     <div className="desktop-panel-heading"><span>05 / ACTIVE TASKS</span><button onClick={()=>setActivePanel('tasks')}>VIEW ALL <ArrowUp size={11}/></button></div>
-     {actions.filter(a=>['pending','awaiting_approval','approved','in_progress'].includes(a.status)).slice(0,3).map(a=><div className="desktop-task-row" key={a.id}><span className="task-pip"/><div><b>{a.summary}</b><small>{a.status.replace(/_/g,' ').toUpperCase()}</small></div></div>)}
-     {reminders.slice(0,2).map(r=><div className="desktop-task-row" key={r.id}><span className="task-pip cyan"/><div><b>{r.title}</b><small>{r.due_at?'DUE '+new Date(r.due_at).toLocaleString():'SCHEDULED REMINDER'}</small></div></div>)}
-     {!actions.some(a=>['pending','awaiting_approval','approved','in_progress'].includes(a.status))&&!reminders.length&&<p className="desktop-empty">No active tasks. Your command queue is clear.</p>}
-    </section>
-    <section className="desktop-hud-card desktop-security-card">
-     <div className="desktop-panel-heading"><span>06 / SECURITY CENTER</span><ShieldCheck size={15}/></div>
-     <div className="desktop-security-hero"><span>⬡</span><div><b>PERMISSION GUARD</b><small>APPROVAL GATES ACTIVE</small></div></div>
-     <div className="desktop-security-row"><span>Action approvals</span><b className="good">ENFORCED</b></div>
-     <div className="desktop-security-row"><span>Windows Defender</span><b>NOT VERIFIED</b></div>
-     <div className="desktop-security-row"><span>Device integrity</span><b>NOT CHECKED</b></div>
-     <small className="desktop-hud-note">ANUBIS does not claim antivirus protection or device encryption status without verified system data.</small>
-    </section>
-   </aside>
-  </div>
-  <div className="desktop-command-dock">
-   <button className="desktop-launcher" onClick={()=>setActivePanel('overview')} title="Command home"><Command size={19}/></button>
-   <button className={'desktop-mic '+((listening||voiceRecording)?'active':'')} onClick={()=>{setVoiceOpen(true);startVoice();}} title="Activate voice"><Mic size={19}/></button>
-   <div className={'desktop-wave '+((listening||voiceRecording)?'is-listening':speaking?'is-speaking':'')} aria-label={desktopCommandState}><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
-   <div className="desktop-command-entry"><span>{desktopCommandState}</span><input value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();send();}}} placeholder="Give ANUBIS a command..." aria-label="Command input"/></div>
-   <button className="desktop-send" onClick={()=>send()} disabled={!input.trim()||busy} title="Send command"><ArrowUp size={18}/></button>
-  </div>
-  <div className="desktop-os-footer"><span>ANUBIS AI COMMAND SYSTEM</span><span>CPU & RAM TELEMETRY · {desktopTelemetry?.sampledAt?'LIVE':'INITIALIZING'}</span><span>SECURE SESSION · BALANCED AUTONOMY</span></div>
- </section>:<section className="command-overview">
+ {activePanel==='overview'?(desktopMode?<section className="anubis-standby" aria-label="ANUBIS command interface">
+    <div className="anubis-standby-status"><span className={busy?'working':listening?'listening':speaking?'speaking':'ready'}></span>{busy?'PROCESSING YOUR REQUEST':listening?'LISTENING':speaking?'SPEAKING':'ANUBIS · STANDBY'}<small>{status.toUpperCase()}</small></div>
+    <div className="anubis-core-stage">
+     <div className="anubis-core-orbit orbit-one"></div><div className="anubis-core-orbit orbit-two"></div><div className="anubis-core-orbit orbit-three"></div>
+     <div className="anubis-core-hologram"><AnubisHologram onActivate={()=>{setVoiceOpen(true);startVoice();}} speaking={speaking} listening={listening||voiceRecording} thinking={busy}/></div>
+     <div className="anubis-core-caption"><b>{busy?'PROCESSING':listening?'I AM LISTENING':speaking?'RESPONDING':'AT YOUR SERVICE'}</b><span>Speak naturally or enter a command</span></div>
+    </div>
+    <div className="anubis-quick-modules">
+     <button onClick={()=>setActivePanel('chat')}><MessageSquare/><span>Conversation</span></button>
+     <button onClick={()=>setActivePanel('research')}><Search/><span>Research</span></button>
+     <button onClick={()=>setActivePanel('projects')}><Github/><span>Projects</span></button>
+     <button onClick={()=>setActivePanel('actions')}><Zap/><span>Automation</span></button>
+    </div>
+    <div className="anubis-command-dock">
+     <button className={'core-mic '+((listening||voiceRecording)?'active':'')} onClick={()=>{setVoiceOpen(true);startVoice();}} title="Talk to ANUBIS"><Mic size={20}/></button>
+     <input value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();send();}}} placeholder="Speak or type your instruction…" aria-label="Command input"/>
+     <button className="core-send" onClick={()=>send()} disabled={!input.trim()||busy} title="Send command"><ArrowUp size={19}/></button>
+    </div>
+    <div className="anubis-standby-foot"><span>EGYPTIAN CYBERNETIC INTELLIGENCE</span><span>VOICE · CONTEXT · AUTHORIZED ACTIONS</span><span> {autonomy.toUpperCase()} AUTONOMY</span></div>
+   </section>:<section className="command-overview">
   <div className="command-welcome">
    <div className="command-welcome-copy">
     <span className="command-kicker"><i/> ANUBIS PERSONAL COMMAND CENTER · ONLINE</span>
