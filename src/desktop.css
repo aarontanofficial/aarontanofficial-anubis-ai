@@ -739,3 +739,38 @@ html.anubis-desktop-app .anubis-core-caption{bottom:5%}
 @keyframes anubisPulse{50%{opacity:.35;transform:scale(.78)}}
 @keyframes anubisOrbit{to{transform:rotate(360deg)}}
 @media(max-width:900px){html.anubis-desktop-app .desktop-global-brand{min-width:120px!important}html.anubis-desktop-app .desktop-global-bar nav button{padding:8px!important;font-size:8px!important}html.anubis-desktop-app .anubis-core-stage{width:74vw;height:74vw;min-height:300px}html.anubis-desktop-app .anubis-standby-foot{display:none}}
+
+
+/* Desktop workspace scrolling: keep the global operator bar fixed while each tab
+   owns a vertical scroll surface. The Command screen remains a fixed single view. */
+html.anubis-desktop-app .shell>.main:not(.page-overview){
+  flex:1 1 0!important;
+  width:100%!important;
+  height:0!important;
+  min-height:0!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior-y:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#496273 transparent;
+  padding:22px 26px 36px!important;
+}
+html.anubis-desktop-app .main.page-chat,
+html.anubis-desktop-app .main.page-reports{
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+}
+html.anubis-desktop-app .main.page-chat .workspace,
+html.anubis-desktop-app .main.page-reports .workspace{
+  height:auto!important;
+  min-height:0!important;
+}
+html.anubis-desktop-app .main.page-chat .chatpanel,
+html.anubis-desktop-app .main.page-reports .chatpanel{
+  min-height:620px;
+  height:auto!important;
+}
+html.anubis-desktop-app .main:not(.page-overview) .office3d-workspace,
+html.anubis-desktop-app .main:not(.page-overview) .research-layout{
+  min-height:0;
+}
