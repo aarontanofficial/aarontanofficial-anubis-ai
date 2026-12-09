@@ -549,7 +549,8 @@ if (!hasSingleInstanceLock) {
       catch { callback(false); return; }
       if (requesterOrigin !== APP_ORIGIN) { callback(false); return; }
       const mediaTypes = Array.isArray(details.mediaTypes) ? details.mediaTypes : [];
-      if (permission === 'media' && mediaTypes.length === 1 && mediaTypes[0] === 'audio') { callback(true); return; }\n      if (permission === 'media' && mediaTypes.length === 1 && mediaTypes[0] === 'video') { callback(true); return; }
+      if (permission === 'media' && mediaTypes.length === 1 && mediaTypes[0] === 'audio') { callback(true); return; }
+      if (permission === 'media' && mediaTypes.length === 1 && mediaTypes[0] === 'video') { callback(true); return; }
       if (permission === 'notifications') { callback(true); return; }
       callback(false);
     });
