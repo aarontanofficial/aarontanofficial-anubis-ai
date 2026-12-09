@@ -444,3 +444,196 @@ html.anubis-desktop-app .desktop-os-nav{flex-wrap:wrap;justify-content:center}
 .anubis-camera-panel>footer{color:#9aabb5;font-size:10px}
 .anubis-camera-disclaimer{margin:12px 0 0;padding-top:11px;border-top:1px solid #ffffff14;color:#8c9da7;font-size:10px;line-height:1.5}
 @media(max-width:620px){.anubis-camera-launch{right:12px;bottom:12px}.anubis-camera-overlay{padding:10px}.anubis-camera-panel{padding:12px}.anubis-camera-preview{min-height:220px}}
+
+
+/* ANUBIS Desktop 0.3 — unified Jarvis workspace.
+   One persistent navigation shell, one content surface, one visual language. */
+html.anubis-desktop-app,html.anubis-desktop-app body,#root{
+  width:100%;height:100%;min-width:1160px;min-height:0;overflow:hidden;
+  background:#080b0f!important;color:#e8edf2!important;
+}
+html.anubis-desktop-app .shell,
+html.anubis-desktop-app .shell:has(.desktop-os){
+  display:grid!important;grid-template-columns:224px minmax(0,1fr)!important;
+  width:100%;height:100vh;min-height:0;overflow:hidden;
+  background:radial-gradient(ellipse at 68% 0%,#142532 0,transparent 42%),#080b0f!important;
+}
+html.anubis-desktop-app .shell>.sidebar,
+html.anubis-desktop-app .shell:has(.desktop-os)>.sidebar{
+  display:flex!important;position:relative;top:auto;width:auto;height:100vh;min-height:0;
+  overflow-y:auto;padding:22px 15px 16px;
+  border-right:1px solid #b28a4b36!important;
+  background:linear-gradient(180deg,#111419,#090c10 75%,#080a0d)!important;
+  color:#e9edf1!important;
+}
+html.anubis-desktop-app .sidebar .brand{padding:0 7px 30px}
+html.anubis-desktop-app .sidebar .brandmark{background:linear-gradient(145deg,#3b2d16,#111319)!important;border-color:#c6a45d88!important;color:#f0d28b!important;box-shadow:0 0 22px #d6a94c22!important}
+html.anubis-desktop-app .sidebar .brand b{color:#f1d99d!important}
+html.anubis-desktop-app .sidebar .brand small,
+html.anubis-desktop-app .sidebar .navlabel,
+html.anubis-desktop-app .sidebar .source,
+html.anubis-desktop-app .sidebar .profile small{color:#89939d!important}
+html.anubis-desktop-app .sidebar .nav{color:#aeb8c1!important;border:1px solid transparent;border-radius:9px;transition:background .2s,border-color .2s,color .2s,transform .2s}
+html.anubis-desktop-app .sidebar .nav:hover{background:#c9a45b12!important;border-color:#c9a45b30!important;color:#f1d99d!important;transform:translateX(2px)}
+html.anubis-desktop-app .sidebar .nav.active{background:linear-gradient(100deg,#c9a45b20,#36d8f408)!important;border-color:#c9a45b4a!important;box-shadow:inset 2px 0 #d9b66c!important;color:#f4dfad!important}
+html.anubis-desktop-app .sidebar .source{padding:11px 10px}
+html.anubis-desktop-app .sidebar .source i{color:#74d6b1!important}
+html.anubis-desktop-app .sidebar .security{background:#111a1c!important;border-color:#3d624f!important;color:#8ce0b3!important}
+html.anubis-desktop-app .sidebar .security b{color:#d9f1e3!important}
+html.anubis-desktop-app .sidebar .security small{color:#91a99b!important}
+html.anubis-desktop-app .sidebar .profile{border-top-color:#ffffff16;color:#e7edf2!important}
+html.anubis-desktop-app .main,
+html.anubis-desktop-app .main:not(.page-overview){
+  width:100%;max-width:none;min-width:0;min-height:0;height:100vh;margin:0;
+  padding:18px 22px 24px;overflow-x:hidden;overflow-y:auto;
+  background:radial-gradient(ellipse at 58% 0%,#12243155,transparent 52%),#090c10!important;
+  color:#e8edf2!important;
+}
+html.anubis-desktop-app .main>header{
+  min-height:68px;height:68px;flex:0 0 68px;align-items:center;
+  margin:0 0 14px;padding:0 2px 12px;border-bottom:1px solid #b28a4b35;
+}
+html.anubis-desktop-app .main>header h1{margin:7px 0 0;color:#f0d9a5!important;font-size:clamp(22px,2vw,29px);letter-spacing:-.5px}
+html.anubis-desktop-app .main>header .eyebrow{color:#82949e}
+html.anubis-desktop-app .main>header .iconbtn{border-color:#c9a45b44;background:#12171b;color:#d8c18b}
+html.anubis-desktop-app .main>header .autonomy{border-color:#47765d;background:#102019;color:#a6e2bd}
+html.anubis-desktop-app .main.page-overview{
+  display:flex!important;flex-direction:column;width:100%;height:100vh;min-height:0;
+  padding:16px 18px 76px;overflow:hidden;margin:0;background:#090c10!important;
+}
+html.anubis-desktop-app .main.page-overview>header{display:flex!important}
+html.anubis-desktop-app .main.page-overview>.desktop-os{
+  flex:1 1 auto;width:100%;height:auto;min-height:0;overflow:hidden;
+  gap:10px;padding:0;background:transparent!important;
+}
+html.anubis-desktop-app .main.page-overview>.desktop-os:before,
+html.anubis-desktop-app .main.page-overview>.desktop-os:after{display:none}
+html.anubis-desktop-app .desktop-command-header,
+html.anubis-desktop-app .desktop-os-footer{display:none!important}
+html.anubis-desktop-app .desktop-os-grid{flex:1;min-height:0;grid-template-columns:minmax(205px,.82fr) minmax(330px,1.22fr) minmax(205px,.82fr);gap:11px}
+html.anubis-desktop-app .desktop-os-center{min-height:0}
+html.anubis-desktop-app .desktop-os-guardian{height:min(48vh,420px);min-height:245px}
+html.anubis-desktop-app .desktop-hud-card{padding:12px}
+html.anubis-desktop-app .desktop-command-dock{height:58px;flex-basis:58px}
+html.anubis-desktop-app .main:not(.page-overview)>section,
+html.anubis-desktop-app .main:not(.page-overview)>.workspace,
+html.anubis-desktop-app .main:not(.page-overview)>.settings-page{
+  animation:anubis-workspace-enter .24s cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes anubis-workspace-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+html.anubis-desktop-app .main .settings-intro,
+html.anubis-desktop-app .main .research-page .settings-intro{
+  max-width:none;margin:0 0 16px;padding:18px 20px;
+  border:1px solid #c9a45b38;border-radius:13px;
+  background:linear-gradient(110deg,#17150f,#10161a 65%,#0c171c);
+  box-shadow:inset 0 1px #ffffff08,0 10px 30px #0003;
+}
+html.anubis-desktop-app .main .settings-intro h2,
+html.anubis-desktop-app .main .settings-intro h3{color:#f0d9a5!important}
+html.anubis-desktop-app .main .settings-intro p,
+html.anubis-desktop-app .main .settings-description,
+html.anubis-desktop-app .main .settings-note{color:#a0adb5!important}
+html.anubis-desktop-app .main .card,
+html.anubis-desktop-app .main .chatpanel,
+html.anubis-desktop-app .main .research-page .card,
+html.anubis-desktop-app .main .settings-card{
+  border:1px solid #b28a4b45!important;border-radius:13px!important;
+  background:linear-gradient(145deg,#151719,#0d1115 78%)!important;
+  color:#e7edf1!important;box-shadow:0 12px 30px #0004!important;
+}
+html.anubis-desktop-app .main .cardhead,
+html.anubis-desktop-app .main .paneltitle{color:#d7c18e!important}
+html.anubis-desktop-app .main .cardhead svg,
+html.anubis-desktop-app .main .agenticon{color:#43d6ef!important}
+html.anubis-desktop-app .main p,
+html.anubis-desktop-app .main li,
+html.anubis-desktop-app .main label{color:#b4c0c8}
+html.anubis-desktop-app .main input,
+html.anubis-desktop-app .main textarea,
+html.anubis-desktop-app .main select{
+  background:#080d12!important;border:1px solid #a985493f!important;
+  color:#edf2f5!important;border-radius:8px!important;
+}
+html.anubis-desktop-app .main input::placeholder,
+html.anubis-desktop-app .main textarea::placeholder{color:#788891!important}
+html.anubis-desktop-app .main button:not(.nav):not(.desktop-os button){
+  transition:background .2s,border-color .2s,color .2s,transform .2s,box-shadow .2s;
+}
+html.anubis-desktop-app .main .wideaction,
+html.anubis-desktop-app .main .research-search button,
+html.anubis-desktop-app .main .research-url button,
+html.anubis-desktop-app .main .settings-primary{
+  border:1px solid #36b9ce88!important;background:linear-gradient(110deg,#123a43,#17414a)!important;color:#c9f5fa!important;border-radius:8px!important;
+}
+html.anubis-desktop-app .main .wideaction:hover,
+html.anubis-desktop-app .main .research-search button:hover,
+html.anubis-desktop-app .main .research-url button:hover,
+html.anubis-desktop-app .main .settings-primary:hover{transform:translateY(-1px);border-color:#7be8f4!important;box-shadow:0 7px 20px #36d8f422}
+html.anubis-desktop-app .main .research-page{padding:0;min-height:0}
+html.anubis-desktop-app .main .research-layout{max-width:none;grid-template-columns:minmax(0,1.45fr) minmax(270px,.8fr);gap:14px}
+html.anubis-desktop-app .main .research-message{max-height:none;overflow:visible;background:#090e12;border-color:#36d8f422}
+html.anubis-desktop-app .main .research-tab{background:#0b1014;border-color:#b28a4b30}
+html.anubis-desktop-app .main .research-tab b{color:#ecd7a4!important}
+html.anubis-desktop-app .main .research-tab small{color:#91a0a8!important}
+html.anubis-desktop-app .main .research-page .settings-note{color:#9baab2!important}
+html.anubis-desktop-app .main .welcome-home{border-color:#b28a4b55!important;background:linear-gradient(110deg,#17150f,#0c171b)!important;color:#e8edf1!important}
+html.anubis-desktop-app .main .welcome-home h2{color:#f0d9a5!important}
+html.anubis-desktop-app .main .welcome-home p{color:#9eabb2!important}
+html.anubis-desktop-app .main .chatpanel{min-height:0;height:calc(100vh - 150px);display:flex;flex-direction:column}
+html.anubis-desktop-app .main .messages{flex:1;min-height:0;max-height:none;overflow-y:auto;background:transparent}
+html.anubis-desktop-app .main .bubble{background:#151e24!important;border-color:#34434b!important}
+html.anubis-desktop-app .main .bubble p{color:#d1dbe0!important}
+html.anubis-desktop-app .main .user .bubble{background:#18262b!important;border-color:#3b5558!important}
+html.anubis-desktop-app .main .composer{flex:none;background:#0a1116f5!important;border-color:#a985494d!important}
+html.anubis-desktop-app .main .composer textarea{background:transparent!important;border:0!important}
+html.anubis-desktop-app .main .sendbtn{background:linear-gradient(145deg,#147c91,#0d5366)!important;color:#e7fbff!important}
+html.anubis-desktop-app .main .panelhead{border-bottom-color:#b28a4b30}
+html.anubis-desktop-app .main .projectitem{border-top-color:#ffffff16}
+html.anubis-desktop-app .main .projectitem b{color:#e1e8ec!important}
+html.anubis-desktop-app .main .projectitem small,
+html.anubis-desktop-app .main .hint{color:#91a0a8!important}
+html.anubis-desktop-app .main .formnote{color:#83d8c4!important}
+html.anubis-desktop-app .main .overview-tile{border-color:#b28a4b4a;background:linear-gradient(145deg,#17150f,#0d1318)!important;color:#e8edf1!important}
+html.anubis-desktop-app .main .overview-tile:hover{border-color:#36d8f4;background:#10222a!important}
+html.anubis-desktop-app .main .tile-icon{border-color:#36d8f455;background:#0e2730;color:#65dff1}
+html.anubis-desktop-app .main .overview-tile small{color:#9aa8af!important}
+html.anubis-desktop-app .main .settings-grid{gap:13px}
+html.anubis-desktop-app .main .settings-card{padding:18px}
+html.anubis-desktop-app .main .settings-status-row{border-top-color:#ffffff18}
+html.anubis-desktop-app .main .settings-status-row b{color:#e6edf1!important}
+html.anubis-desktop-app .main .settings-status-row small{color:#9baab2!important}
+html.anubis-desktop-app .main .research-answer{border-top-color:#b28a4b30}
+html.anubis-desktop-app .main .research-answer .textaction{color:#70dbea!important}
+html.anubis-desktop-app .main.page-chat,
+html.anubis-desktop-app .main.page-reports{overflow:hidden}
+html.anubis-desktop-app .main.page-chat .workspace,
+html.anubis-desktop-app .main.page-reports .workspace{height:calc(100vh - 104px);min-height:0}
+html.anubis-desktop-app .main.page-chat .chatpanel,
+html.anubis-desktop-app .main.page-reports .chatpanel{height:100%;min-height:0}
+html.anubis-desktop-app .main.page-chat .messages,
+html.anubis-desktop-app .main.page-reports .messages{min-height:0}
+html.anubis-desktop-app .main.page-research,
+html.anubis-desktop-app .main.page-projects,
+html.anubis-desktop-app .main.page-settings,
+html.anubis-desktop-app .main.page-morning,
+html.anubis-desktop-app .main.page-meetings,
+html.anubis-desktop-app .main.page-office,
+html.anubis-desktop-app .main.page-tasks,
+html.anubis-desktop-app .main.page-actions{overflow-y:auto}
+html.anubis-desktop-app .main .belowgrid{gap:14px}
+html.anubis-desktop-app .main .footnote{color:#87969e}
+html.anubis-desktop-app .main::-webkit-scrollbar,
+html.anubis-desktop-app .sidebar::-webkit-scrollbar,
+html.anubis-desktop-app .main .messages::-webkit-scrollbar{width:7px}
+html.anubis-desktop-app .main::-webkit-scrollbar-thumb,
+html.anubis-desktop-app .sidebar::-webkit-scrollbar-thumb,
+html.anubis-desktop-app .main .messages::-webkit-scrollbar-thumb{background:#705b35;border-radius:9px}
+@media(max-width:1320px){
+ html.anubis-desktop-app .shell,html.anubis-desktop-app .shell:has(.desktop-os){grid-template-columns:205px minmax(0,1fr)!important}
+ html.anubis-desktop-app .main.page-overview{padding-left:13px;padding-right:13px}
+ html.anubis-desktop-app .desktop-os-grid{grid-template-columns:minmax(185px,.82fr) minmax(285px,1.18fr) minmax(185px,.82fr);gap:8px}
+ html.anubis-desktop-app .desktop-hud-card{padding:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ html.anubis-desktop-app .main *{animation:none!important;transition:none!important}
+}
