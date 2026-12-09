@@ -906,14 +906,14 @@ export default function App(){
     finally{setVoiceTranscribing(false);}
    };
    recorder.start();setVoiceRecording(true);setVoiceTranscript('Listening · tap Stop when you have finished speaking.');
-  }catch(e){setVoiceTranscript(e instanceof Error?e.message:'Could not access the microphone. Check Safari microphone permission.');}
+  }catch(e){setVoiceRecording(false);const detail=e instanceof Error?e.message:'Unknown microphone error';setVoiceTranscript('Microphone unavailable: '+detail+'. Check Windows Settings > Privacy & security > Microphone, and make sure ANUBIS AI is allowed to access it.');}
  };
  const startVoice=()=>{
   stopSpeech();
   if(!window.isSecureContext){setVoiceTranscript('Voice features require HTTPS. Open the secure ANUBIS website.');setVoiceOpen(true);return;}
   const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
   const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
-  if(isIOS||!SR){setVoiceOpen(true);void startVoiceRecording();return;}
+  if(desktopMode||isIOS||!SR){setVoiceOpen(true);void startVoiceRecording();return;}
   try{
    const r=new SR();recognition.current=r;r.lang='en-PH';r.interimResults=false;r.continuous=false;
    r.onresult=(e:any)=>{
@@ -924,7 +924,7 @@ export default function App(){
     if(sleepCommand){continuousVoiceRef.current=false;setContinuousVoice(false);localStorage.setItem('anubis-continuous-voice','false');setVoiceTranscript('Sleep command detected · continuous conversation stopped.');setVoiceOpen(false);try{r.stop();}catch{}return;}
     setVoiceTranscript(spoken);if(spoken)void send(spoken);
    };
-   r.onerror=(e:any)=>{setListening(false);setVoiceTranscript(e?.error==='not-allowed'?'Microphone permission is blocked. Allow microphone access in iPhone Settings > Safari > Microphone.':'I could not hear that. Tap the microphone and try again.');};
+   r.onerror=(e:any)=>{setListening(false);setVoiceTranscript(e?.error==='not-allowed'?'Microphone permission was denied. Check your device and app microphone privacy settings.':'Speech recognition error: '+String(e?.error||'unknown')+'. Try the recording-based microphone again.');};
    r.onend=()=>setListening(false);r.start();setListening(true);setVoiceTranscript('');
   }catch{setListening(false);setVoiceTranscript('Microphone could not start. Check Safari microphone permission or try again.');}
  };
