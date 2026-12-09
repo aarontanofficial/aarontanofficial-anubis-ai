@@ -774,3 +774,25 @@ html.anubis-desktop-app .main:not(.page-overview) .office3d-workspace,
 html.anubis-desktop-app .main:not(.page-overview) .research-layout{
   min-height:0;
 }
+
+
+/* Clear live-state feedback on the central ANUBIS guardian. */
+html.anubis-desktop-app .anubis-core-hologram .anubis-stage{transition:filter .25s ease,box-shadow .25s ease}
+html.anubis-desktop-app .anubis-core-hologram .anubis-stage.is-speaking{
+  filter:brightness(1.22) saturate(1.25);
+  box-shadow:0 0 34px #00dfff55,inset 0 0 34px #00dfff1c;
+  animation:anubisSpeakingStage .72s ease-in-out infinite alternate;
+}
+html.anubis-desktop-app .anubis-core-hologram .anubis-stage.is-listening{
+  filter:brightness(1.12);
+  box-shadow:0 0 28px #00dfff55,inset 0 0 24px #00dfff18;
+  animation:anubisListeningStage 1.25s ease-in-out infinite;
+}
+html.anubis-desktop-app .anubis-core-hologram .anubis-stage.is-thinking{
+  filter:brightness(1.12) hue-rotate(8deg);
+  box-shadow:0 0 26px #d9ad5e44;
+}
+html.anubis-desktop-app .anubis-core-hologram .anubis-stage.is-speaking .stage-label i{color:#e8c77e;text-shadow:0 0 12px #e8c77e}
+html.anubis-desktop-app .anubis-core-hologram .anubis-stage.is-listening .stage-label i{color:#42eaff;text-shadow:0 0 12px #42eaff}
+@keyframes anubisSpeakingStage{from{filter:brightness(1.08) saturate(1.1)}to{filter:brightness(1.42) saturate(1.45)}}
+@keyframes anubisListeningStage{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
