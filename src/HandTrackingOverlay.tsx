@@ -30,12 +30,13 @@ const bones:Array<[number,number]>=[
  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]
 ];
 
-export default function HandTrackingOverlay({video,onGesture,onStatus}:{video:HTMLVideoElement|null;onGesture:(gesture:string)=>void;onStatus:(status:string)=>void}){
+export default function HandTrackingOverlay({videoRef,active,onGesture,onStatus}:{videoRef:{current:HTMLVideoElement|null};active:boolean;onGesture:(gesture:string)=>void;onStatus:(status:string)=>void}){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const gestureRef=useRef(onGesture);gestureRef.current=onGesture;
  const statusRef=useRef(onStatus);statusRef.current=onStatus;
  useEffect(()=>{
-  if(!video)return;
+  if(!active)return;
+  const video=videoRef.current;if(!video)return;
   let stopped=false,raf=0,sending=false,lastGestureAt=0,lastPinch=false,lastX:number|null=null,lastMoveAt=0;
   let hands:HandsInstance|null=null;
   const canvas=canvasRef.current;
@@ -87,6 +88,6 @@ export default function HandTrackingOverlay({video,onGesture,onStatus}:{video:HT
   };
   void start();
   return()=>{stopped=true;if(raf)cancelAnimationFrame(raf);clear();if(hands){void hands.close();hands=null;}};
- },[video]);
+ },[active,videoRef]);
  return <canvas ref={canvasRef} className="anubis-hand-tracking-layer" aria-label="Local holographic hand tracking overlay"/>;
 }
