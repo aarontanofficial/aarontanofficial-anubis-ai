@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import MorningBrief from './MorningBrief';
 import OfficeAgents from './OfficeAgents';
 import WebsiteAccess from './WebsiteAccess';
+import HandTrackingOverlay from './HandTrackingOverlay';
 
 type Message={role:'user'|'assistant';text:string};
 
@@ -452,6 +453,7 @@ export default function App(){
  const [cameraBusy,setCameraBusy]=useState(false);
  const [cameraError,setCameraError]=useState('');
  const [visionFrameStatus,setVisionFrameStatus]=useState('');
+ const [handTrackingStatus,setHandTrackingStatus]=useState('WAITING FOR CAMERA');
  const [cameraStream,setCameraStream]=useState<MediaStream|null>(null);
  const cameraVideo=useRef<HTMLVideoElement|null>(null);
  useEffect(()=>{if(cameraVideo.current)cameraVideo.current.srcObject=cameraStream;},[cameraStream]);
@@ -1323,11 +1325,12 @@ const addActionRequest=async()=>{
       <div className="anubis-vision-grid"/>
       <div className="anubis-vision-reticle"><i/><b/><span/></div>
       <div className="anubis-vision-corners"><i/><i/><i/><i/></div>
-      <div className="anubis-vision-readout anubis-vision-readout-left"><b>ANUBIS / VISION</b><span>OPTICAL INPUT · LOCAL</span><span>TRACKING: STANDBY</span></div>
+      <div className="anubis-vision-readout anubis-vision-readout-left"><b>ANUBIS / VISION</b><span>OPTICAL INPUT · LOCAL</span><span>TRACKING: {handTrackingStatus}</span></div>
       <div className="anubis-vision-readout anubis-vision-readout-right"><b>HOLOGRAPHIC HUD</b><span>SCAN LAYER: ACTIVE</span><span>OBJECT AI: NOT CONNECTED</span></div>
       <div className="anubis-vision-scanline"/>
       <div className="anubis-vision-bottomline"><span>LIVE CAMERA</span><span>NO VIDEO UPLOAD</span><span>HUD DEMONSTRATION</span></div>
      </div>}
+     {cameraStream&&document.documentElement.classList.contains('anubis-desktop-app')&&<HandTrackingOverlay videoRef={cameraVideo} active={cameraOpen&&!!cameraStream} onStatus={setHandTrackingStatus} onGesture={gesture=>{setHandTrackingStatus('GESTURE: '+gesture);if(gesture==='PINCH')captureVisionFrame();setVisionFrameStatus('LOCAL HAND GESTURE · '+gesture+(gesture==='PINCH'?' · FRAME CAPTURED':' · TRACKED'));}}/>}
     </div>
     <footer className="anubis-vision-footer"><span>{visionFrameStatus||(document.documentElement.classList.contains('anubis-desktop-app')?'Camera feed stays on this device · no video is uploaded':'Preview stays on this device · no video is being uploaded')}</span><div>{cameraStream&&document.documentElement.classList.contains('anubis-desktop-app')&&<button onClick={captureVisionFrame}><Sparkles size={15}/> Capture frame</button>}<button onClick={closeCamera}><CameraOff size={15}/> {document.documentElement.classList.contains('anubis-desktop-app')?'Close vision':'Close camera'}</button></div></footer>
     <p className="anubis-camera-disclaimer">{document.documentElement.classList.contains('anubis-desktop-app')?'Holographic scan graphics are visual overlays, not detected objects. A vision AI model must be connected before ANUBIS can identify or describe what the camera sees.':'Live preview is enabled. AI scene analysis is not connected yet; ANUBIS will not claim to understand this video until a vision model is integrated.'}</p>
