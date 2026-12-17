@@ -41,6 +41,22 @@ function normalizeCommand(input: any) {
     }
     return query ? { type: "open_site", site, query } : { type: "open_site", site };
   }
+  const fileOps = new Set(["file_list","file_scan","file_mkdir","file_move","file_rename","file_delete"]);
+  if (fileOps.has(String(input.type ?? ""))) {
+    const type = String(input.type);
+    const path = typeof input.app === "string" ? input.app.trim() : "";
+    const destination = typeof input.site === "string" ? input.site.trim() : "";
+    const name = typeof input.query === "string" ? input.query.trim() : "";
+    if (path.length > 1024 || destination.length > 1024 || name.length > 255) {
+      throw new Error("File path or name is too long.");
+    }
+    if (type !== "file_list" && !path) throw new Error("A file or folder path is required.");
+    if (type === "file_move" && !destination) throw new Error("A destination path is required.");
+    if (type === "file_rename" && !name) throw new Error("A new file or folder name is required.");
+    if (type !== "file_move" && destination) throw new Error("Unexpected destination path.");
+    if (type !== "file_rename" && name) throw new Error("Unexpected new name.");
+    return { type, ...(path ? { app: path } : {}), ...(destination ? { site: destination } : {}), ...(name ? { query: name } : {}) };
+  }
   throw new Error("This remote action is not on the approved allowlist.");
 }
 
