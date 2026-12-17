@@ -197,16 +197,17 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
   renderer.setClearColor(0x000000,0);
   host.appendChild(renderer.domElement);
   const scene=new THREE.Scene();
-  const camera=new THREE.PerspectiveCamera(34,(host.clientWidth||360)/(host.clientHeight||300),.1,100);
-  camera.position.set(0,.15,7.8);
+  const camera=new THREE.PerspectiveCamera(desktopSkin?29:34,(host.clientWidth||360)/(host.clientHeight||300),.1,100);
+  camera.position.set(0,desktopSkin?.78:.15,7.8);
+  if(desktopSkin)camera.lookAt(0,.78,0);
   scene.add(new THREE.HemisphereLight(desktopSkin?0xdff7ff:0xffb0b8,desktopSkin?0x17100a:0x061324,desktopSkin?1.8:2.1));
-  const key=new THREE.PointLight(desktopSkin?0xffd38a:0x20bfff,desktopSkin?38:34,14);key.position.set(3,3,4);scene.add(key);
-  const rim=new THREE.PointLight(desktopSkin?0x00cfff:0x1b5ca0,desktopSkin?32:25,12);rim.position.set(-3,1,-2);scene.add(rim);
-  const gold=new THREE.MeshStandardMaterial({color:desktopSkin?0xc99a43:0x10233b,metalness:.94,roughness:.2});
+  const key=new THREE.PointLight(desktopSkin?0x72e7ff:0x20bfff,desktopSkin?42:34,14);key.position.set(3,3,4);scene.add(key);
+  const rim=new THREE.PointLight(desktopSkin?0x397dff:0x1b5ca0,desktopSkin?36:25,12);rim.position.set(-3,1,-2);scene.add(rim);
+  const gold=new THREE.MeshStandardMaterial({color:desktopSkin?0xa9c7d5:0x10233b,metalness:.96,roughness:.17});
   const dark=new THREE.MeshStandardMaterial({color:desktopSkin?0x080d13:0x050d18,metalness:.92,roughness:.19});
-  const blue=new THREE.MeshStandardMaterial({color:desktopSkin?0x164456:0x15538a,metalness:.9,roughness:.19});
+  const blue=new THREE.MeshStandardMaterial({color:desktopSkin?0x123f63:0x15538a,metalness:.94,roughness:.16});
   const glow=new THREE.MeshStandardMaterial({color:desktopSkin?0x9cf7ff:0x9cecff,emissive:desktopSkin?0x00cfff:0x12bfff,emissiveIntensity:desktopSkin?5.2:4.2,metalness:.2,roughness:.12});
-  const trim=new THREE.MeshStandardMaterial({color:desktopSkin?0xf4d58a:0xe8bd70,metalness:.95,roughness:.16,emissive:desktopSkin?0x815313:0x76501a,emissiveIntensity:.85});
+  const trim=new THREE.MeshStandardMaterial({color:desktopSkin?0x9ceeff:0xe8bd70,metalness:.96,roughness:.14,emissive:desktopSkin?0x087fa8:0x76501a,emissiveIntensity:desktopSkin?1.25:.85});
   const make=(geo:THREE.BufferGeometry,mat:THREE.Material,x:number,y:number,z:number,sx=1,sy=1,sz=1)=>{
    const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);return m;
   };
@@ -220,6 +221,7 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
    const pauldron=make(new THREE.SphereGeometry(1,24,18),blue,side*.92,-.78,.22,.34,.29,.28);body.add(pauldron);
    const stripe=make(new THREE.BoxGeometry(.07,.48,.07),trim,side*.89,-1.02,.49,1,1,1);stripe.rotation.z=side*-.22;body.add(stripe);
   }
+  if(desktopSkin)body.visible=false;
   const head=new THREE.Group();head.position.y=.13;figure.add(head);
   head.add(make(new THREE.SphereGeometry(1,40,32),gold,0,.42,0,.67,.83,.52));
   if(desktopSkin){
@@ -228,8 +230,9 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
   }
   head.add(make(new THREE.SphereGeometry(1,32,24),dark,0,.02,.38,.49,.32,.48));
   head.add(make(new THREE.SphereGeometry(1,24,18),blue,0,-.08,.65,.33,.2,.25));
-  head.add(make(new THREE.SphereGeometry(1,20,16),dark,0,-.1,.83,.16,.105,.08));
-  const mouth=make(new THREE.SphereGeometry(1,20,12),dark,0,-.205,.805,.235,.075,.075);head.add(mouth);
+  const snout=make(new THREE.ConeGeometry(.2,.5,6),blue,0,-.14,.83,.96,.9,1);snout.rotation.x=Math.PI/2;head.add(snout);
+  head.add(make(new THREE.SphereGeometry(1,20,16),dark,0,-.1,1.075,.16,.105,.09));
+  const mouth=make(new THREE.SphereGeometry(1,20,12),dark,0,-.205,.99,.235,.075,.075);head.add(mouth);
   const jaw=new THREE.Group();jaw.position.set(0,-.13,.68);head.add(jaw);
   jaw.add(make(new THREE.SphereGeometry(1,24,16),blue,0,-.19,.13,.29,.12,.19));
   jaw.add(make(new THREE.BoxGeometry(.34,.035,.07),trim,0,-.105,.27,1,1,1));
@@ -251,17 +254,17 @@ function AnubisHologram({onActivate,speaking=false,listening=false,thinking=fals
    parent.add(mark);
   };
   if(desktopSkin){addAnkh(body,0,-.69,.61,.78);addAnkh(head,0,.91,.56,.48);}
-  const halo=new THREE.Group();halo.position.y=-.2;figure.add(halo);
+  const halo=new THREE.Group();halo.position.y=desktopSkin?.62:-.2;figure.add(halo);
   for(let i=0;i<4;i++){
    const radius=1.28+i*.19;
-   const ring=new THREE.Mesh(new THREE.TorusGeometry(radius,.009,6,120),new THREE.MeshBasicMaterial({color:desktopSkin?(i%2?0x00cfff:0xe6bd70):(i===1?0x28bfff:0xe6c17b),transparent:true,opacity:.58-i*.08}));
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(radius,.009,6,120),new THREE.MeshBasicMaterial({color:desktopSkin?(i%2?0x00cfff:0x398dff):(i===1?0x28bfff:0xe6c17b),transparent:true,opacity:.58-i*.08}));
    ring.rotation.x=Math.PI/2+(i*.16);ring.rotation.y=i*.38;halo.add(ring);
-   if(desktopSkin&&i>0){const arc=new THREE.Mesh(new THREE.TorusGeometry(radius+.055,.018,5,80,Math.PI*.56),new THREE.MeshBasicMaterial({color:i%2?0x00d9ff:0xf1c878,transparent:true,opacity:.85}));arc.rotation.x=Math.PI/2+i*.16;arc.rotation.z=i*1.3;halo.add(arc);}
+   if(desktopSkin&&i>0){const arc=new THREE.Mesh(new THREE.TorusGeometry(radius+.055,.018,5,80,Math.PI*.56),new THREE.MeshBasicMaterial({color:i%2?0x00d9ff:0x6b9dff,transparent:true,opacity:.85}));arc.rotation.x=Math.PI/2+i*.16;arc.rotation.z=i*1.3;halo.add(arc);}
   }
   if(desktopSkin){
-   const pyramid=new THREE.Mesh(new THREE.ConeGeometry(.19,.28,4),new THREE.MeshStandardMaterial({color:0xe8c16f,metalness:.9,roughness:.2,emissive:0x7a541b,emissiveIntensity:.5}));
+   const pyramid=new THREE.Mesh(new THREE.ConeGeometry(.19,.28,4),new THREE.MeshStandardMaterial({color:0x9ceeff,metalness:.9,roughness:.18,emissive:0x087fa8,emissiveIntensity:.8}));
    pyramid.position.set(0,2.0,-.08);pyramid.rotation.y=Math.PI/4;halo.add(pyramid);
-   const pyramidWire=new THREE.Mesh(new THREE.ConeGeometry(.195,.285,4),new THREE.MeshBasicMaterial({color:0x00d9ff,wireframe:true,transparent:true,opacity:.58}));
+   const pyramidWire=new THREE.Mesh(new THREE.ConeGeometry(.195,.285,4),new THREE.MeshBasicMaterial({color:0x8feeff,wireframe:true,transparent:true,opacity:.72}));
    pyramidWire.position.copy(pyramid.position);pyramidWire.rotation.copy(pyramid.rotation);halo.add(pyramidWire);
   }
   const particlesGeo=new THREE.BufferGeometry();const points:number[]=[];
