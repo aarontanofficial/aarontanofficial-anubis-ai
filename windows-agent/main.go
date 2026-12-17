@@ -251,7 +251,7 @@ func main() {
 	fmt.Println("ANUBIS Remote Desktop Agent is running.")
 	fmt.Println("Device:", cfg.DeviceName)
 	fmt.Println("Keep this window running. The laptop must stay awake and online to receive commands.")
-	fmt.Println("Only approved app launches and approved websites can be opened remotely.")
+	fmt.Println("Only allowlisted app/site actions and approved personal-folder file operations are available remotely.")
 	fmt.Println("Local workspace:", workspace())
 
 	key := make([]byte, 32); if _, err := rand.Read(key); err != nil { log.Fatal(err) }
