@@ -118,6 +118,20 @@ func organizeFileFolder(path string)(string,error){
  return fmt.Sprintf("Organized %d files into %d categories in %s. Skipped: %d (folders, links or conflicts).",moved,len(created),path,skipped),nil
 }
 
+
+func validateMovableTree(path string) error {
+ info,err:=os.Lstat(path);if err!=nil{return err}
+ if info.Mode()&os.ModeSymlink!=0{return errors.New("symbolic links cannot be moved, renamed or deleted")}
+ if !info.IsDir(){return nil}
+ return filepath.WalkDir(path,func(current string,entry os.DirEntry,walkErr error)error{
+  if walkErr!=nil{return walkErr}
+  if current==path{return nil}
+  if entry.Type()&os.ModeSymlink!=0{return errors.New("folder contains a symbolic link; operation blocked")}
+  if entry.IsDir()&&protectedFileParts[strings.ToLower(entry.Name())]{return errors.New("folder contains a protected Windows or application directory; operation blocked")}
+  return nil
+ })
+}
+
 func executeFileOperation(command remoteEnvelope)(string,error){
  c:=command.Command.Command
  if c.Type=="file_list"&&strings.TrimSpace(c.App)==""{
@@ -137,7 +151,7 @@ func executeFileOperation(command remoteEnvelope)(string,error){
  case "file_move":
   destination,err:=resolveFilePath(c.Site);if err!=nil{return "",err}
   if isDriveRoot(path)||isDriveRoot(destination){return "",errors.New("drive roots cannot be moved")}
-  if _,err=os.Lstat(path);err!=nil{return "",err}
+  if err=validateMovableTree(path);err!=nil{return "",err}
   if _,err=os.Lstat(destination);err==nil{return "",errors.New("destination exists; refusing to overwrite")}
   if !strings.EqualFold(filepath.VolumeName(path),filepath.VolumeName(destination)) {
    if err=moveAcrossDrives(path,destination);err!=nil{return "",err}
@@ -147,13 +161,14 @@ func executeFileOperation(command remoteEnvelope)(string,error){
   name:=strings.TrimSpace(c.Query)
   if name==""||name=="."||name==".."||filepath.Base(name)!=name||strings.ContainsAny(name,"/\\:"){return "",errors.New("new name must be a single file or folder name")}
   if isDriveRoot(path){return "",errors.New("drive roots cannot be renamed")}
+  if err=validateMovableTree(path);err!=nil{return "",err}
   destination:=filepath.Join(filepath.Dir(path),name)
   if _,err=os.Lstat(destination);err==nil{return "",errors.New("another item already uses that name")}
   if err=os.Rename(path,destination);err!=nil{return "",err}
   return "Renamed "+path+" → "+destination,nil
  case "file_delete":
   if isDriveRoot(path){return "",errors.New("drive roots cannot be deleted")}
-  if _,err=os.Lstat(path);err!=nil{return "",err}
+  if err=validateMovableTree(path);err!=nil{return "",err}
   if err=moveToRecycleBin(path);err!=nil{return "",err}
   return "Moved to Windows Recycle Bin: "+path,nil
  default:return "",errors.New("unsupported file command")
