@@ -538,7 +538,7 @@ export default function App(){
   if(!device){setRemoteNote('Pair your Windows PC first.');return;}
   setRemoteConfirmation({command,label});
  };
- const queueFileCommand=(type:'file_list'|'file_scan'|'file_mkdir'|'file_move'|'file_rename'|'file_delete')=>{
+ const queueFileCommand=(type:'file_list'|'file_scan'|'file_organize'|'file_mkdir'|'file_move'|'file_rename'|'file_delete')=>{
   if(type==='file_list'){const p=filePath.trim();queueRemote(p?{type,app:p}:{type},p?'List folder '+p:'Inspect personal folders and detect connected drives');return;}
   const path=filePath.trim();
   if(!path){setRemoteNote('Enter a file or folder path first.');return;}
@@ -549,7 +549,7 @@ export default function App(){
    if(!fileNewName.trim()){setRemoteNote('Enter the new file or folder name.');return;}
    queueRemote({type,app:path,query:fileNewName.trim()},'Rename '+path+' to '+fileNewName.trim());
   }else{
-   const label=type==='file_scan'?'Inspect storage and find exact duplicates in ':type==='file_mkdir'?'Create folder ':'Move to Recycle Bin: ';
+   const label=type==='file_scan'?'Inspect storage and find exact duplicates in ':type==='file_organize'?'Organize files by type in ':type==='file_mkdir'?'Create folder ':'Move to Recycle Bin: ';
    queueRemote({type,app:path},label+path);
   }
  };
@@ -1329,6 +1329,7 @@ const addActionRequest=async()=>{
   <div className="quickgrid remotequick">
    <button className="quick" onClick={()=>queueFileCommand('file_list')} disabled={remoteBusy}>List folder</button>
    <button className="quick" onClick={()=>queueFileCommand('file_scan')} disabled={remoteBusy}>Storage scan</button>
+   <button className="quick" onClick={()=>queueFileCommand('file_organize')} disabled={remoteBusy}>Organize by type</button>
    <button className="quick" onClick={()=>queueFileCommand('file_mkdir')} disabled={remoteBusy}>Create folder</button>
    <button className="quick" onClick={()=>queueFileCommand('file_delete')} disabled={remoteBusy}>Move to Recycle Bin</button>
   </div>
