@@ -167,7 +167,7 @@ func executeRemote(command remoteEnvelope) (bool, string) {
 		err = launchApp(command.Command.Command.App)
 	case "open_site":
 		err = openSite(command.Command.Command.Site, command.Command.Command.Query)
-	case "file_list", "file_scan", "file_mkdir", "file_move", "file_rename", "file_delete":
+	case "file_list", "file_scan", "file_organize", "file_mkdir", "file_move", "file_rename", "file_delete":
 		message, fileErr := executeFileOperation(command)
 		if fileErr != nil { return false, fileErr.Error() }
 		return true, message
