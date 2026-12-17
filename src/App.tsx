@@ -539,7 +539,7 @@ export default function App(){
   setRemoteConfirmation({command,label});
  };
  const queueFileCommand=(type:'file_list'|'file_scan'|'file_mkdir'|'file_move'|'file_rename'|'file_delete')=>{
-  if(type==='file_list'){queueRemote({type},'Inspect personal folders and detect connected drives');return;}
+  if(type==='file_list'){const p=filePath.trim();queueRemote(p?{type,app:p}:{type},p?'List folder '+p:'Inspect personal folders and detect connected drives');return;}
   const path=filePath.trim();
   if(!path){setRemoteNote('Enter a file or folder path first.');return;}
   if(type==='file_move'){
