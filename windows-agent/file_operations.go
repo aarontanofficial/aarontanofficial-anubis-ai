@@ -139,7 +139,9 @@ func executeFileOperation(command remoteEnvelope)(string,error){
   if isDriveRoot(path)||isDriveRoot(destination){return "",errors.New("drive roots cannot be moved")}
   if _,err=os.Lstat(path);err!=nil{return "",err}
   if _,err=os.Lstat(destination);err==nil{return "",errors.New("destination exists; refusing to overwrite")}
-  if err=os.Rename(path,destination);err!=nil{return "",err}
+  if !strings.EqualFold(filepath.VolumeName(path),filepath.VolumeName(destination)) {
+   if err=moveAcrossDrives(path,destination);err!=nil{return "",err}
+  } else if err=os.Rename(path,destination);err!=nil{return "",err}
   return "Moved "+path+" → "+destination,nil
  case "file_rename":
   name:=strings.TrimSpace(c.Query)
@@ -147,7 +149,7 @@ func executeFileOperation(command remoteEnvelope)(string,error){
   if isDriveRoot(path){return "",errors.New("drive roots cannot be renamed")}
   destination:=filepath.Join(filepath.Dir(path),name)
   if _,err=os.Lstat(destination);err==nil{return "",errors.New("another item already uses that name")}
-  if e=os.Rename(path,destination);e!=nil{return "",e}
+  if err=os.Rename(path,destination);err!=nil{return "",err}
   return "Renamed "+path+" → "+destination,nil
  case "file_delete":
   if isDriveRoot(path){return "",errors.New("drive roots cannot be deleted")}
