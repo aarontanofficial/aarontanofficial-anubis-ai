@@ -73,27 +73,27 @@ func executeFileOperation(command remoteEnvelope)(string,error){
  case "file_scan":return scanFileFolder(path)
  case "file_mkdir":
   if isDriveRoot(path){return "",errors.New("cannot create a folder at a drive root")}
-  if _,e:=os.Stat(path);e==nil{return "",errors.New("a file or folder already exists at that path")}
+  if _,err:=os.Stat(path);err==nil{return "",errors.New("a file or folder already exists at that path")}
   if e:=os.MkdirAll(path,0700);e!=nil{return "",e};return "Created folder: "+path,nil
  case "file_move":
-  destination,e:=resolveFilePath(c.Site);if e!=nil{return "",e}
+  destination,err:=resolveFilePath(c.Site);if err!=nil{return "",err}
   if isDriveRoot(path)||isDriveRoot(destination){return "",errors.New("drive roots cannot be moved")}
-  if _,e=os.Lstat(path);e!=nil{return "",e}
-  if _,e=os.Lstat(destination);e==nil{return "",errors.New("destination exists; refusing to overwrite")}
-  if e=os.Rename(path,destination);e!=nil{return "",e}
+  if _,err=os.Lstat(path);err!=nil{return "",err}
+  if _,err=os.Lstat(destination);err==nil{return "",errors.New("destination exists; refusing to overwrite")}
+  if err=os.Rename(path,destination);err!=nil{return "",err}
   return "Moved "+path+" → "+destination,nil
  case "file_rename":
   name:=strings.TrimSpace(c.Query)
   if name==""||name=="."||name==".."||filepath.Base(name)!=name||strings.ContainsAny(name,"/\\:"){return "",errors.New("new name must be a single file or folder name")}
   if isDriveRoot(path){return "",errors.New("drive roots cannot be renamed")}
   destination:=filepath.Join(filepath.Dir(path),name)
-  if _,e=os.Lstat(destination);e==nil{return "",errors.New("another item already uses that name")}
+  if _,err=os.Lstat(destination);err==nil{return "",errors.New("another item already uses that name")}
   if e=os.Rename(path,destination);e!=nil{return "",e}
   return "Renamed "+path+" → "+destination,nil
  case "file_delete":
   if isDriveRoot(path){return "",errors.New("drive roots cannot be deleted")}
-  if _,e=os.Lstat(path);e!=nil{return "",e}
-  if e=moveToRecycleBin(path);e!=nil{return "",e}
+  if _,err=os.Lstat(path);err!=nil{return "",err}
+  if err=moveToRecycleBin(path);err!=nil{return "",err}
   return "Moved to Windows Recycle Bin: "+path,nil
  default:return "",errors.New("unsupported file command")
  }
