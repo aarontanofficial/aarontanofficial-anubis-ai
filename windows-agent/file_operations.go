@@ -60,6 +60,64 @@ func scanFileFolder(path string)(string,error){
  return strings.Join(lines,"\n"),nil
 }
 
+
+func copyPathForMove(source,destination string) error {
+ info,err:=os.Lstat(source);if err!=nil{return err}
+ if info.Mode()&os.ModeSymlink!=0{return errors.New("symbolic links cannot be moved")}
+ if info.IsDir(){
+  if err=os.Mkdir(destination,0700);err!=nil{return err}
+  return filepath.WalkDir(source,func(current string,entry os.DirEntry,walkErr error)error{
+   if walkErr!=nil{return walkErr}
+   if entry.Type()&os.ModeSymlink!=0{return errors.New("symbolic links cannot be moved")}
+   relative,e:=filepath.Rel(source,current);if e!=nil{return e}
+   target:=filepath.Join(destination,relative)
+   if entry.IsDir(){if current!=source{return os.Mkdir(target,0700)};return nil}
+   return copySingleFile(current,target)
+  })
+ }
+ return copySingleFile(source,destination)
+}
+func copySingleFile(source,destination string) error {
+ in,err:=os.Open(source);if err!=nil{return err};defer in.Close()
+ info,err:=in.Stat();if err!=nil{return err}
+ out,err:=os.OpenFile(destination,os.O_CREATE|os.O_EXCL|os.O_WRONLY,info.Mode().Perm());if err!=nil{return err}
+ _,copyErr:=io.Copy(out,in);closeErr:=out.Close()
+ if copyErr!=nil{_ = os.Remove(destination);return copyErr};if closeErr!=nil{_ = os.Remove(destination);return closeErr}
+ _ = os.Chtimes(destination,info.ModTime(),info.ModTime())
+ return nil
+}
+func moveAcrossDrives(source,destination string) error {
+ if err:=copyPathForMove(source,destination);err!=nil{_ = os.RemoveAll(destination);return err}
+ if err:=moveToRecycleBin(source);err!=nil{_ = os.RemoveAll(destination);return fmt.Errorf("copy completed but original could not be moved to Recycle Bin: %w",err)}
+ return nil
+}
+func organizeFileFolder(path string)(string,error){
+ info,err:=os.Stat(path);if err!=nil{return "",err};if !info.IsDir(){return "",errors.New("organize target must be a folder")}
+ categories:=map[string]string{
+  ".pdf":"PDFs",".doc":"Documents",".docx":"Documents",".txt":"Documents",".rtf":"Documents",".odt":"Documents",
+  ".xls":"Spreadsheets",".xlsx":"Spreadsheets",".csv":"Spreadsheets",
+  ".ppt":"Presentations",".pptx":"Presentations",
+  ".jpg":"Images",".jpeg":"Images",".png":"Images",".gif":"Images",".webp":"Images",".bmp":"Images",".svg":"Images",
+  ".mp4":"Videos",".mov":"Videos",".mkv":"Videos",".avi":"Videos",
+  ".mp3":"Audio",".wav":"Audio",".m4a":"Audio",".flac":"Audio",
+  ".zip":"Archives",".7z":"Archives",".rar":"Archives",".tar":"Archives",".gz":"Archives",
+  ".exe":"Installers",".msi":"Installers",".msix":"Installers",
+ }
+ entries,err:=os.ReadDir(path);if err!=nil{return "",err}
+ moved:=0;skipped:=0;created:=map[string]bool{}
+ for _,entry:=range entries{
+  if entry.IsDir()||entry.Type()&os.ModeSymlink!=0{continue}
+  ext:=strings.ToLower(filepath.Ext(entry.Name()));category:=categories[ext];if category==""{category="Other"}
+  targetDir:=filepath.Join(path,category)
+  if !created[category]{if err:=os.MkdirAll(targetDir,0700);err!=nil{return "",err};created[category]=true}
+  destination:=filepath.Join(targetDir,entry.Name())
+  if _,err:=os.Lstat(destination);err==nil{skipped++;continue}
+  if err:=os.Rename(filepath.Join(path,entry.Name()),destination);err!=nil{skipped++;continue}
+  moved++
+ }
+ return fmt.Sprintf("Organized %d files into %d categories in %s. Skipped: %d (folders, links or conflicts).",moved,len(created),path,skipped),nil
+}
+
 func executeFileOperation(command remoteEnvelope)(string,error){
  c:=command.Command.Command
  if c.Type=="file_list"&&strings.TrimSpace(c.App)==""{
@@ -71,6 +129,7 @@ func executeFileOperation(command remoteEnvelope)(string,error){
   info,e:=os.Stat(path);if e!=nil{return "",e};if !info.IsDir(){return "",errors.New("list target must be a folder")}
   return listFileFolder(path)
  case "file_scan":return scanFileFolder(path)
+ case "file_organize":return organizeFileFolder(path)
  case "file_mkdir":
   if isDriveRoot(path){return "",errors.New("cannot create a folder at a drive root")}
   if _,err:=os.Stat(path);err==nil{return "",errors.New("a file or folder already exists at that path")}
