@@ -88,10 +88,10 @@ type RemoteCommand={id:string;device_id:string;command:{type:string;app?:string;
 type AhbaTallyReport={report_date:string;last_activity_at:string|null;last_activity_by:string|null;imported_rows:number;manual_corrections:number;leonardo_updated:boolean;checked_at:string};
 function parseRemoteCommands(text:string){
  const q=text.toLowerCase();
- const folderMatch=text.match(/\b(organize|scan|inspect|list|show|find duplicates)\s+(?:the\s+)?(?:files\s+in\s+)?(?:my\s+)?(downloads|documents|desktop|pictures|videos|music)\b/i);
+ const folderMatch=text.match(/\b(organize|organise|clean up|scan|inspect|list|show|find duplicates)\s+(?:the\s+)?(?:files\s+in\s+)?(?:in\s+)?(?:my\s+)?(downloads|documents|desktop|pictures|videos|music)\b/i);
  if(folderMatch){
   const action=folderMatch[1].toLowerCase();
-  const type=action==='organize'?'file_organize':action==='list'||action==='show'?'file_list':'file_scan';
+  const type=action==='organize'||action==='organise'?'file_organize':action==='list'||action==='show'?'file_list':'file_scan';
   return [{type,app:folderMatch[2]}] as Array<Record<string,string>>;
  }
 
