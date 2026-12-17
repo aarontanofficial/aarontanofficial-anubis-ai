@@ -44,9 +44,9 @@ From **Settings → Remote Desktop → File Commander** in ANUBIS, you can:
 - Detect available drive roots, including removable drives when connected.
 - List a selected folder (up to 100 entries).
 - Scan a folder for total size, largest files and exact duplicate candidates using SHA-256 (up to 2,000 files discovered and 500 files hashed per scan).
-- Create folders, move files, rename items, and send selected files/folders to the Windows Recycle Bin.
+- Create folders, organize files in a selected folder into type-based subfolders, move files (including across drives), rename items, and send selected files/folders to the Windows Recycle Bin.
 
-Every queued file action requires explicit approval in ANUBIS. Deletion uses the Windows Recycle Bin rather than permanent deletion. Move operations refuse to overwrite an existing destination. Use a full path for another drive, such as `D:\\Projects\\report.pdf`; relative folder names such as `Downloads` and `Documents` resolve to the matching user folder.
+Every queued file action requires explicit approval in ANUBIS. Deletion uses the Windows Recycle Bin rather than permanent deletion. Move operations refuse to overwrite an existing destination. Cross-drive moves copy the item, then place the original in the Recycle Bin. Use a full path for another drive, such as `D:\\Projects\\report.pdf`; relative folder names such as `Downloads` and `Documents` resolve to the matching user folder.
 
 Protected paths and folder names are blocked, including Windows, Program Files, ProgramData, AppData, Recovery, the Recycle Bin and System Volume Information. Symbolic links are blocked. The agent runs with the current Windows user's permissions; it does not elevate or bypass Windows access controls. Drive discovery does not grant access to files that the current Windows account cannot access.
 
