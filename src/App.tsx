@@ -422,6 +422,9 @@ export default function App(){
  const [remoteNote,setRemoteNote]=useState('No remote PC paired yet');
  const [remoteBusy,setRemoteBusy]=useState(false);
  const [remoteConfirmation,setRemoteConfirmation]=useState<{command:{type:string;app?:string;site?:string;query?:string};label:string}|null>(null);
+ const [filePath,setFilePath]=useState('Downloads');
+ const [fileDestination,setFileDestination]=useState('');
+ const [fileNewName,setFileNewName]=useState('');
  const [reminderTitle,setReminderTitle]=useState('');
  const [reminderDue,setReminderDue]=useState('');
  const [reminderBusy,setReminderBusy]=useState(false);
@@ -534,6 +537,21 @@ export default function App(){
   const device=remoteDevices.find(d=>!d.revoked_at);
   if(!device){setRemoteNote('Pair your Windows PC first.');return;}
   setRemoteConfirmation({command,label});
+ };
+ const queueFileCommand=(type:'file_list'|'file_scan'|'file_mkdir'|'file_move'|'file_rename'|'file_delete')=>{
+  if(type==='file_list'){queueRemote({type},'Inspect personal folders and detect connected drives');return;}
+  const path=filePath.trim();
+  if(!path){setRemoteNote('Enter a file or folder path first.');return;}
+  if(type==='file_move'){
+   if(!fileDestination.trim()){setRemoteNote('Enter the full destination path.');return;}
+   queueRemote({type,app:path,site:fileDestination.trim()},'Move '+path+' to '+fileDestination.trim());
+  }else if(type==='file_rename'){
+   if(!fileNewName.trim()){setRemoteNote('Enter the new file or folder name.');return;}
+   queueRemote({type,app:path,query:fileNewName.trim()},'Rename '+path+' to '+fileNewName.trim());
+  }else{
+   const label=type==='file_scan'?'Inspect storage and find exact duplicates in ':type==='file_mkdir'?'Create folder ':'Move to Recycle Bin: ';
+   queueRemote({type,app:path},label+path);
+  }
  };
  const confirmRemoteAction=async()=>{
   if(!remoteConfirmation||!supabase||remoteBusy)return;
@@ -1303,8 +1321,25 @@ const addActionRequest=async()=>{
   <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'facebook'},'Facebook in Edge')} disabled={remoteBusy}>Open Facebook <ExternalLink size={14}/></button>
   <button className="quick" onClick={()=>queueRemote({type:'open_site',site:'content_tracker'},'Content Tracker in Edge')} disabled={remoteBusy}>Open Content Tracker <ExternalLink size={14}/></button>
  </div>
+ <div className="file-commander">
+  <div className="cardhead"><b>FILE COMMANDER</b><FileText size={16}/></div>
+  <p className="hint">Inspect your personal folders and connected drives, find exact duplicates and large files, then organize files with your approval. Protected Windows and application folders are blocked.</p>
+  <button className="wideaction" onClick={()=>queueFileCommand('file_list')} disabled={remoteBusy}><Search size={14}/> Inspect personal folders & drives</button>
+  <input className="compactinput" value={filePath} onChange={e=>setFilePath(e.target.value)} placeholder="Folder or file path, e.g. Downloads or D:\\Archive"/>
+  <div className="quickgrid remotequick">
+   <button className="quick" onClick={()=>queueFileCommand('file_list')} disabled={remoteBusy}>List folder</button>
+   <button className="quick" onClick={()=>queueFileCommand('file_scan')} disabled={remoteBusy}>Storage scan</button>
+   <button className="quick" onClick={()=>queueFileCommand('file_mkdir')} disabled={remoteBusy}>Create folder</button>
+   <button className="quick" onClick={()=>queueFileCommand('file_delete')} disabled={remoteBusy}>Move to Recycle Bin</button>
+  </div>
+  <input className="compactinput" value={fileDestination} onChange={e=>setFileDestination(e.target.value)} placeholder="Full destination path for moving a file"/>
+  <button className="quick" onClick={()=>queueFileCommand('file_move')} disabled={remoteBusy}>Move selected file / folder</button>
+  <input className="compactinput" value={fileNewName} onChange={e=>setFileNewName(e.target.value)} placeholder="New name for rename"/>
+  <button className="quick" onClick={()=>queueFileCommand('file_rename')} disabled={remoteBusy}>Rename selected file / folder</button>
+  <small className="hint">Use full paths for files on other drives, such as D:\\Projects\\report.pdf. Relative paths such as Downloads and Documents are supported. Delete uses the Windows Recycle Bin, not permanent deletion. Every queued action requires your approval.</small>
+ </div>
  <div className="remotehistory">{remoteCommands.slice(0,5).map(cmd=><div className="projectitem" key={cmd.id}><div><b>{cmd.command.query?'YouTube · '+cmd.command.query:(cmd.command.app??cmd.command.site??cmd.command.type)}</b><small>{new Date(cmd.created_at).toLocaleString()}{cmd.result?.message?' · '+cmd.result.message:''}</small></div><span className="pending">{cmd.status.toUpperCase()}</span></div>)}</div>
- <small className="hint">The agent only launches approved apps and a fixed list of websites. It cannot run arbitrary PowerShell, shell commands, or access the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
+ <small className="hint">The agent supports approved app/site launches plus scoped file inspection and management in personal folders and detected drives. It cannot run arbitrary PowerShell, access protected Windows/application folders, or view the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
  <div className="card" id="snap-wake-card"><div className="cardhead"><b>FINGER-SNAP WAKE</b><AudioLines size={16}/></div><p className="hint">Separate from Continuous Conversation. Enable this to wake ANUBIS from the idle dashboard with one sharp finger snap. Keep the PWA open, Talk closed, and the screen awake. Audio is analysed locally and is not uploaded or recorded.</p><div className="projectitem"><div><b>Single finger-snap wake</b><small>{snapWakeNote}</small></div><button className="textaction" onClick={toggleSnapWake}>{snapWakeEnabled?'Turn off':'Enable'}</button></div><small className="hint">Enable this separately from Continuous Conversation. Wait until the status says “Microphone active · listening for one finger snap”, then snap once while Talk is closed. If Talk is already open, use its microphone control instead. iPhone may suspend microphone analysis when locked or backgrounded.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Experimental wake phrase for browsers that expose continuous speech recognition. Say “Hey, ANUBIS” to open voice input. iPhone Safari availability depends on iOS/browser support; if unavailable, use finger-snap wake or tap-to-talk.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Requires the PWA to remain in the foreground with the screen awake. iOS may suspend microphone and speech recognition in the background or when locked; this is not an always-on Siri replacement.</small></div><div className="card" id="browser-card"><div className="cardhead"><b>BROWSER & DEVICE COMPATIBILITY</b><Settings2 size={16}/></div><p className="hint">{browserStatus}</p><div className="projectitem"><div><b>Secure context</b><small>{window.isSecureContext?'HTTPS / secure context available':'HTTPS required for microphone access'}</small></div></div><div className="projectitem"><div><b>Speech recognition</b><small>{((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition)?'Available in this browser':'Not exposed by this browser'}</small></div></div><div className="projectitem"><div><b>Speech synthesis</b><small>{'speechSynthesis' in window?'Available':'Not available'}</small></div></div><small className="hint">On iPhone, finger-snap wake and tap-to-record are available while ANUBIS is open. Background wake-word listening is not reliable. Keep ANUBIS open and the screen awake.</small></div><div className="card" id="continuous-card"><div className="cardhead"><b>CONTINUOUS CONVERSATION</b><AudioLines size={16}/></div><p className="hint">Keeps an active Talk session going after ANUBIS replies. This does not detect finger snaps or wake ANUBIS from the dashboard. On iPhone, the next recording can start automatically, but you must tap Stop recording after each turn.</p><div className="projectitem"><div><b>Hands-free conversation</b><small>{continuousVoice?'Enabled · listen again after each reply':'Disabled · one command per activation'}</small></div><button className="textaction" onClick={toggleContinuousConversation}>{continuousVoice?'Disable':'Enable'}</button></div></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · LOCAL NEURAL</b><Volume2 size={16}/></div><p className="hint">The ANUBIS website can use Pocket TTS running locally on this same PC through the ANUBIS Desktop companion. Paul is primary; Charles is backup. Local speech consumes no ElevenLabs credits. If the companion is unavailable, ANUBIS keeps the response in text instead of silently charging cloud voice usage or switching to device speech.</p><div className="projectitem"><div><b>Speech engine</b><small>{getSpeechVoiceLabel()}</small></div></div><div className="projectitem"><div><b>Web companion</b><small>{localVoiceConnection}</small></div><button className="textaction" onClick={checkLocalVoiceCompanion}>Check</button></div><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">No device-native speech fallback. If neural generation is unavailable, ANUBIS keeps the answer in text.</small></div> <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
