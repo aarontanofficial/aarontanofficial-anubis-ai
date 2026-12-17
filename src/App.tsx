@@ -88,6 +88,13 @@ type RemoteCommand={id:string;device_id:string;command:{type:string;app?:string;
 type AhbaTallyReport={report_date:string;last_activity_at:string|null;last_activity_by:string|null;imported_rows:number;manual_corrections:number;leonardo_updated:boolean;checked_at:string};
 function parseRemoteCommands(text:string){
  const q=text.toLowerCase();
+ const folderMatch=text.match(/\b(organize|scan|inspect|list|show|find duplicates)\s+(?:the\s+)?(?:files\s+in\s+)?(?:my\s+)?(downloads|documents|desktop|pictures|videos|music)\b/i);
+ if(folderMatch){
+  const action=folderMatch[1].toLowerCase();
+  const type=action==='organize'?'file_organize':action==='list'||action==='show'?'file_list':'file_scan';
+  return [{type,app:folderMatch[2]}] as Array<Record<string,string>>;
+ }
+
  if(!/\b(open|launch|start|visit|go to|check|search|look\s*up|find)\b/.test(q))return [] as Array<Record<string,string>>;
  const commands:Array<Record<string,string>>=[];
  const add=(type:string,key:string,value:string,extra?:Record<string,string>)=>{
@@ -806,6 +813,16 @@ export default function App(){
    }
 
    if(remoteIntents.length){
+    const fileIntent=remoteIntents.find((command:any)=>String(command.type||'').startsWith('file_'));
+    if(fileIntent){
+     const device=remoteDevices.find(d=>!d.revoked_at);
+     if(!device)throw new Error('No Windows PC is paired yet. Open Settings > Remote Desktop and pair your laptop first.');
+     const folder=String((fileIntent as any).app||'your personal folders and connected drives');
+     const label=fileIntent.type==='file_organize'?'Organize files by type in '+folder:fileIntent.type==='file_list'?'List files in '+folder:'Inspect storage in '+folder;
+     setRemoteConfirmation({command:fileIntent as any,label});
+     const reply='I have prepared the File Commander request for '+folder+'. Please review and approve the exact action before I run it on your Windows PC.';
+     await persistLocalTurn(q,reply);setMessages(m=>[...m,{role:'assistant',text:reply}]);setVisualAnswer(reply);setVisualAnswerOpen(true);speak(reply);return;
+    }
     const device=remoteDevices.find(d=>!d.revoked_at);
     if(!device)throw new Error('No Windows PC is paired yet. Open Settings > Remote Desktop and pair your laptop first.');
     const labels:string[]=[];
