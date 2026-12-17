@@ -20,7 +20,8 @@ type shellFileOperation struct {
 }
 
 func moveToRecycleBin(path string) error {
- from,err:=syscall.UTF16FromString(path+"\x00")
+ from,err:=syscall.UTF16FromString(path)
+ if err == nil { from = append(from,0) }
  if err!=nil{return err}
  op:=shellFileOperation{
   operation:3,
