@@ -41,7 +41,7 @@ function normalizeCommand(input: any) {
     }
     return query ? { type: "open_site", site, query } : { type: "open_site", site };
   }
-  const fileOps = new Set(["file_list","file_scan","file_mkdir","file_move","file_rename","file_delete"]);
+  const fileOps = new Set(["file_list","file_scan","file_organize","file_mkdir","file_move","file_rename","file_delete"]);
   if (fileOps.has(String(input.type ?? ""))) {
     const type = String(input.type);
     const path = typeof input.app === "string" ? input.app.trim() : "";
