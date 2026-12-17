@@ -167,6 +167,10 @@ func executeRemote(command remoteEnvelope) (bool, string) {
 		err = launchApp(command.Command.Command.App)
 	case "open_site":
 		err = openSite(command.Command.Command.Site, command.Command.Command.Query)
+	case "file_list", "file_scan", "file_mkdir", "file_move", "file_rename", "file_delete":
+		message, fileErr := executeFileOperation(command)
+		if fileErr != nil { return false, fileErr.Error() }
+		return true, message
 	default:
 		err = errors.New("unsupported remote command type")
 	}
@@ -255,7 +259,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		cors(w, r); if r.Method == "OPTIONS" { return }
-		writeJSON(w, 200, map[string]any{"status":"online","remote":"paired","device":cfg.DeviceName,"workspace":workspace(),"scope":"workspace-only"})
+		writeJSON(w, 200, map[string]any{"status":"online","remote":"paired","device":cfg.DeviceName,"workspace":workspace(),"scope":"personal-folders-and-detected-drives"})
 	})
 	auth := func(w http.ResponseWriter, r *http.Request) bool {
 		cors(w, r); if r.Method == "OPTIONS" { return false }
