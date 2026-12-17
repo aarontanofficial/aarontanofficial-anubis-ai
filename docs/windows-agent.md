@@ -33,6 +33,25 @@ The same voice workflow works from the iPhone PWA or from the ANUBIS PWA in a Wi
 
 The command history shows pending, running, completed or failed status. The laptop checks the queue approximately every ten seconds. The laptop must be awake, online, and running ANUBIS-Agent.exe.
 
+
+## File Commander
+
+The Windows agent includes a scoped File Commander. Update to the latest **ANUBIS-Windows-Agent** artifact after this feature is deployed, replace the older executable, and restart the agent. No administrator access is required.
+
+From **Settings → Remote Desktop → File Commander** in ANUBIS, you can:
+
+- Inspect your Desktop, Downloads, Documents, Pictures, Videos and Music folders.
+- Detect available drive roots, including removable drives when connected.
+- List a selected folder (up to 100 entries).
+- Scan a folder for total size, largest files and exact duplicate candidates using SHA-256 (up to 2,000 files discovered and 500 files hashed per scan).
+- Create folders, move files, rename items, and send selected files/folders to the Windows Recycle Bin.
+
+Every queued file action requires explicit approval in ANUBIS. Deletion uses the Windows Recycle Bin rather than permanent deletion. Move operations refuse to overwrite an existing destination. Use a full path for another drive, such as `D:\\Projects\\report.pdf`; relative folder names such as `Downloads` and `Documents` resolve to the matching user folder.
+
+Protected paths and folder names are blocked, including Windows, Program Files, ProgramData, AppData, Recovery, the Recycle Bin and System Volume Information. Symbolic links are blocked. The agent runs with the current Windows user's permissions; it does not elevate or bypass Windows access controls. Drive discovery does not grant access to files that the current Windows account cannot access.
+
+The File Commander is a file-management feature, not an unrestricted shell. It cannot execute arbitrary PowerShell or commands. Scans inspect file metadata and hash files for duplicate detection; they do not upload file contents to ANUBIS.
+
 ## Requirements and limitations
 
 - Windows 10/11 x64, internet connection, and the agent process running.
@@ -40,7 +59,7 @@ The command history shows pending, running, completed or failed status. The lapt
 - The agent opens sites in Microsoft Edge and uses the existing Windows browser profile where Edge is already configured.
 - Allowed applications: Edge, Chrome, Spotify, Notepad, Calculator, File Explorer and VS Code.
 - Allowed websites: ChatGPT, Facebook, YouTube, Google and the ANUBIS Content Tracker.
-- No arbitrary shell/PowerShell execution, file transfer, remote desktop viewing, keystroke capture, microphone access, or unattended login is implemented.
+- No arbitrary shell/PowerShell execution, file-content upload, remote desktop viewing, keystroke capture, microphone access, or unattended login is implemented. File Commander operations are limited to the approved file-operation set and protected-path rules.
 - Commands only open the selected application or website. Opening the Content Tracker does not itself inspect its private data.
 - Keep the laptop awake and plugged in if you need it reachable while away. Installing startup does not prevent Windows from sleeping. Windows power settings and company security policies remain in control.
 
