@@ -1324,7 +1324,7 @@ const addActionRequest=async()=>{
  <div className="card file-commander">
   <div className="cardhead"><b>FILE COMMANDER</b><FileText size={16}/></div>
   <p className="hint">Inspect your personal folders and connected drives, find exact duplicates and large files, then organize files with your approval. Protected Windows and application folders are blocked.</p>
-  <button className="wideaction" onClick={()=>queueFileCommand('file_list')} disabled={remoteBusy}><Search size={14}/> Inspect personal folders & drives</button>
+  <button className="wideaction" onClick={()=>queueRemote({type:'file_list'},'Inspect personal folders and detect connected drives')} disabled={remoteBusy}><Search size={14}/> Inspect personal folders & drives</button>
   <input className="compactinput" value={filePath} onChange={e=>setFilePath(e.target.value)} placeholder="Folder or file path, e.g. Downloads or D:\\Archive"/>
   <div className="quickgrid remotequick">
    <button className="quick" onClick={()=>queueFileCommand('file_list')} disabled={remoteBusy}>List folder</button>
