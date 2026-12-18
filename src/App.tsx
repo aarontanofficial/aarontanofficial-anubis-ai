@@ -1311,16 +1311,6 @@ const addActionRequest=async()=>{
      <div className="anubis-core-orbit orbit-one"></div><div className="anubis-core-orbit orbit-two"></div><div className="anubis-core-orbit orbit-three"></div>
      <div className="anubis-core-hologram"><AnubisHologram onActivate={()=>{if(listening){recognition.current?.stop();return;}if(voiceRecording){finishVoiceRecording();return;}setVoiceOpen(true);startVoice();}} speaking={speaking} listening={listening||voiceRecording} thinking={busy}/></div>
      <div className="anubis-core-caption"><b>{busy?'PROCESSING':listening||voiceRecording?'I AM LISTENING':speaking?'RESPONDING':'AT YOUR SERVICE'}</b><span>{listening||voiceRecording?'Speak naturally · your words will appear here':speaking?'ANUBIS is replying · stay in this interface':'Tap the orb or microphone to speak · no separate voice page'}</span></div>
-     <div className="anubis-quick-modules" aria-label="ANUBIS radial actions">
-      <button className="radial-chat" title="Chat" onClick={()=>setActivePanel('chat')}><MessageSquare/><span>Chat</span></button>
-      <button className="radial-research" title="Research" onClick={()=>setActivePanel('research')}><Search/><span>Research</span></button>
-      <button className="radial-projects" title="Projects" onClick={()=>setActivePanel('projects')}><Github/><span>Projects</span></button>
-      <button className="radial-actions" title="Actions" onClick={()=>setActivePanel('actions')}><Zap/><span>Actions</span></button>
-      <button className="radial-system" title="System" onClick={()=>setActivePanel('settings')}><Settings2/><span>System</span></button>
-      <button className="radial-tasks" title="Tasks" onClick={()=>setActivePanel('tasks')}><ListTodo/><span>Tasks</span></button>
-      <button className="radial-reports" title="Reports" onClick={()=>{setActivePanel('reports');requestReport();}}><FileText/><span>Reports</span></button>
-      <button className="radial-voice" title="Talk to ANUBIS" onClick={()=>{setVoiceOpen(true);startVoice();}}><Mic/><span>Voice</span></button>
-     </div>
      {(voiceTranscript||busy||speaking)&&<div className="desktop-live-exchange" aria-live="polite">{voiceTranscript&&<div><small>YOU</small><p>{voiceTranscript}</p></div>}{busy&&<div><small>ANUBIS</small><p>Processing your request…</p></div>}{speaking&&!busy&&<div><small>ANUBIS</small><p>{cleanSpeechText(messages.filter(m=>m.role==='assistant').slice(-1)[0]?.text||'')}</p></div>}</div>}
     </div>
     <div className="anubis-command-dock">
