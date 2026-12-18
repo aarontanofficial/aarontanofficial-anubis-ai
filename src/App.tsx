@@ -963,7 +963,9 @@ export default function App(){
   try{
    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
    voiceStream.current=stream;
-   // Let the browser settle the input device before opening the recorder.\n   await new Promise(resolve=>window.setTimeout(resolve,250));\n   const candidates=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
+   // Let the browser settle the input device before opening the recorder.
+   await new Promise(resolve=>window.setTimeout(resolve,250));
+   const candidates=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
    const mimeType=candidates.find(type=>MediaRecorder.isTypeSupported(type));
    const recorder=mimeType?new MediaRecorder(stream,{mimeType}):new MediaRecorder(stream);
    voiceRecorder.current=recorder;voiceChunks.current=[];
