@@ -80,6 +80,44 @@ async function prepareQuietVoiceUpload(blob:Blob):Promise<File>{
  }
 }
 
+
+// Reject recordings that contain only silence or extremely low-level room noise.
+// This runs on the original capture BEFORE quiet-voice gain is applied, so
+// silence cannot be amplified into a hallucinated Whisper transcript.
+async function hasSpeechActivity(blob:Blob):Promise<boolean>{
+ let context:AudioContext|undefined;
+ try{
+  const AudioContextCtor=window.AudioContext||(window as any).webkitAudioContext;
+  if(!AudioContextCtor)return true; // Preserve compatibility when decoding is unavailable.
+  context=new AudioContextCtor();
+  const audio=await context.decodeAudioData(await blob.arrayBuffer());
+  if(audio.duration<0.75)return false;
+  const mono=new Float32Array(audio.length);
+  for(let channel=0;channel<audio.numberOfChannels;channel++){
+   const samples=audio.getChannelData(channel);
+   for(let i=0;i<audio.length;i++)mono[i]+=samples[i]/audio.numberOfChannels;
+  }
+  const frameSize=Math.max(1,Math.floor(audio.sampleRate*0.02));
+  const levels:number[]=[];let total=0,peak=0;
+  for(let start=0;start<mono.length;start+=frameSize){
+   const end=Math.min(mono.length,start+frameSize);let sum=0;
+   for(let i=start;i<end;i++){const v=mono[i];sum+=v*v;peak=Math.max(peak,Math.abs(v));}
+   const level=Math.sqrt(sum/Math.max(1,end-start));levels.push(level);total+=sum;
+  }
+  const overall=Math.sqrt(total/Math.max(1,mono.length));
+  const sorted=[...levels].sort((a,b)=>a-b);
+  const noiseFloor=sorted[Math.floor(sorted.length*0.35)]||0;
+  const threshold=Math.max(0.0035,noiseFloor*2.2);
+  const activeFrames=levels.filter(level=>level>threshold).length;
+  // Require sustained energy, not a single click or microphone activation pop.
+  return overall>0.0022&&peak>0.012&&activeFrames>=4;
+ }catch{
+  return true; // A decoder limitation must not disable otherwise-working microphones.
+ }finally{
+  if(context&&context.state!=='closed')try{await context.close();}catch{/* Ignore browser cleanup errors. */}
+ }
+}
+
 type Project={id:string;name:string;description?:string|null;repository_url?:string|null;status:string;source_type:string};
 type Reminder={id:string;title:string;due_at?:string|null;status:string;recurrence:string};
 type ActionRequest={id:string;summary:string;status:string;risk_level:string;created_at:string};
@@ -921,9 +959,9 @@ export default function App(){
    return;
   }
   try{
-   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1}});
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
    voiceStream.current=stream;
-   const candidates=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
+   // Let the browser settle the input device before opening the recorder.\n   await new Promise(resolve=>window.setTimeout(resolve,250));\n   const candidates=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
    const mimeType=candidates.find(type=>MediaRecorder.isTypeSupported(type));
    const recorder=mimeType?new MediaRecorder(stream,{mimeType}):new MediaRecorder(stream);
    voiceRecorder.current=recorder;voiceChunks.current=[];
@@ -934,9 +972,14 @@ export default function App(){
     const type=recorder.mimeType||'audio/mp4';
     const blob=new Blob(voiceChunks.current,{type});
     if(!blob.size){setVoiceTranscript('I did not receive any audio. Please try again.');return;}
+    setVoiceTranscribing(true);setVoiceTranscript('Checking microphone audio…');
+    if(!(await hasSpeechActivity(blob))){
+     setVoiceTranscript('I did not detect clear speech. ANUBIS has ignored this recording instead of guessing. Please speak after the microphone is ready, then try again.');
+     return;
+    }
     const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
     const originalFile=new File([blob],'anubis-voice-command.'+ext,{type});
-    setVoiceTranscribing(true);setVoiceTranscript('Enhancing quiet audio · preparing transcription…');
+    setVoiceTranscript('Enhancing quiet audio · preparing transcription…');
     const file=await prepareQuietVoiceUpload(originalFile);
     setVoiceTranscript('Processing your voice command…');
     try{
