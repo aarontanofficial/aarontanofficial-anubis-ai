@@ -483,6 +483,8 @@ export default function App(){
  const [researchTabs,setResearchTabs]=useState<Array<{id:string;title:string;url:string}>>(()=>{try{return JSON.parse(localStorage.getItem('anubis-research-tabs-v1')||'[]');}catch{return [];}});
  const [researchNote,setResearchNote]=useState('Add a website or ask ANUBIS to investigate a topic.');
  const [sidebarOpen,setSidebarOpen]=useState(false);
+  const [desktopArchOpen,setDesktopArchOpen]=useState(false);
+  const [desktopArchPinned,setDesktopArchPinned]=useState(false);
  const [wakeEnabled,setWakeEnabled]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-wake-enabled')==='true');
  const [continuousVoice,setContinuousVoice]=useState(()=>localStorage.getItem('anubis-voice-permission-v1')==='granted'&&localStorage.getItem('anubis-continuous-voice')==='true');
  const [browserStatus,setBrowserStatus]=useState('Checking browser capabilities…');
@@ -1215,7 +1217,23 @@ const addActionRequest=async()=>{
  <div className="shell">{desktopMode&&<header className="desktop-global-bar">
   <div className="desktop-global-brand"><span className="desktop-global-mark"><AudioLines size={21}/></span><span><b>ANUBIS</b><small>PERSONAL AI OPERATOR</small></span></div>
   <div className="desktop-global-status"><i/> {busy?'PROCESSING':listening?'LISTENING':speaking?'SPEAKING':'ONLINE'}<small>{desktopClock.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',hour12:true})}</small></div>
- </header>}{desktopMode&&activePanel!=='overview'&&<div className="desktop-core-backdrop" aria-label="ANUBIS core remains active">
+ </header>}{desktopMode&&<aside className={`desktop-arch-nav ${desktopArchOpen||desktopArchPinned?'is-open':''} ${desktopArchPinned?'is-pinned':''}`} onMouseEnter={()=>setDesktopArchOpen(true)} onMouseLeave={()=>setDesktopArchOpen(false)} aria-label="ANUBIS navigation">
+  <button className="desktop-arch-grip" onClick={()=>setDesktopArchOpen(v=>!v)} aria-label="Toggle navigation" title="Reveal navigation"><span/></button>
+  <div className="desktop-arch-track">
+   <button className={`desktop-arch-item ${activePanel==='overview'?'active':''}`} title="Overview" onClick={()=>setActivePanel('overview')}><LayoutDashboard size={18}/><span>Overview</span></button>
+   <button className={`desktop-arch-item ${activePanel==='morning'?'active':''}`} title="Morning Brief" onClick={()=>setActivePanel('morning')}><CalendarClock size={18}/><span>Morning Brief</span></button>
+   <button className={`desktop-arch-item ${activePanel==='chat'?'active':''}`} title="AI Assistant" onClick={()=>setActivePanel('chat')}><MessageSquare size={18}/><span>AI Assistant</span></button>
+   <button className={`desktop-arch-item ${activePanel==='research'?'active':''}`} title="Research browser" onClick={()=>setActivePanel('research')}><Search size={18}/><span>Research</span></button>
+   <button className={`desktop-arch-item ${activePanel==='projects'?'active':''}`} title="Projects" onClick={()=>setActivePanel('projects')}><BrainCircuit size={18}/><span>Projects</span></button>
+   <button className={`desktop-arch-item ${activePanel==='reports'?'active':''}`} title="Reports" onClick={()=>{setActivePanel('reports');requestReport();}}><FileText size={18}/><span>Reports</span></button>
+   <button className={`desktop-arch-item ${activePanel==='meetings'?'active':''}`} title="Meetings" onClick={()=>setActivePanel('meetings')}><AudioLines size={18}/><span>Meetings</span></button>
+   <button className={`desktop-arch-item ${activePanel==='office'?'active':''}`} title="Office Agents" onClick={()=>setActivePanel('office')}><BrainCircuit size={18}/><span>Office Agents</span></button>
+   <button className={`desktop-arch-item ${activePanel==='tasks'?'active':''}`} title="Tasks and reminders" onClick={()=>setActivePanel('tasks')}><ListTodo size={18}/><span>Tasks</span></button>
+   <button className={`desktop-arch-item ${activePanel==='actions'?'active':''}`} title="Action center" onClick={()=>setActivePanel('actions')}><Command size={18}/><span>Action Center</span></button>
+   <button className={`desktop-arch-item ${activePanel==='settings'?'active':''}`} title="Settings" onClick={()=>setActivePanel('settings')}><SlidersHorizontal size={18}/><span>Settings</span></button>
+  </div>
+  <button className="desktop-arch-pin" onClick={()=>setDesktopArchPinned(v=>!v)} title={desktopArchPinned?'Unpin navigation':'Keep navigation open'}>{desktopArchPinned?'◆':'◇'}</button>
+ </aside>}{desktopMode&&activePanel!=='overview'&&<div className="desktop-core-backdrop" aria-label="ANUBIS core remains active">
   <div className="anubis-core-orbit orbit-one"></div><div className="anubis-core-orbit orbit-two"></div><div className="anubis-core-orbit orbit-three"></div>
   <div className="desktop-backdrop-hologram"><AnubisHologram onActivate={()=>{if(listening){recognition.current?.stop();return;}if(voiceRecording){finishVoiceRecording();return;}startVoice();}} speaking={speaking} listening={listening||voiceRecording} thinking={busy}/></div>
   <div className="desktop-backdrop-caption">{busy?'PROCESSING':listening||voiceRecording?'LISTENING':speaking?'SPEAKING':'ANUBIS · ONLINE'}</div>
