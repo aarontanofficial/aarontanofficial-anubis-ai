@@ -972,11 +972,12 @@ export default function App(){
     const type=recorder.mimeType||'audio/mp4';
     const blob=new Blob(voiceChunks.current,{type});
     if(!blob.size){setVoiceTranscript('I did not receive any audio. Please try again.');return;}
-    setVoiceTranscribing(true);setVoiceTranscript('Checking microphone audio…');
+    setVoiceTranscript('Checking microphone audio…');
     if(!(await hasSpeechActivity(blob))){
      setVoiceTranscript('I did not detect clear speech. ANUBIS has ignored this recording instead of guessing. Please speak after the microphone is ready, then try again.');
      return;
     }
+    setVoiceTranscribing(true);
     const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
     const originalFile=new File([blob],'anubis-voice-command.'+ext,{type});
     setVoiceTranscript('Enhancing quiet audio · preparing transcription…');
