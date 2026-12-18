@@ -911,3 +911,75 @@ html.anubis-desktop-app .anubis-vision-footer>span{color:#5b7480}
 html.anubis-desktop-app .anubis-vision-footer>div{display:flex;gap:8px;flex-wrap:wrap}
 html.anubis-desktop-app .anubis-vision-footer button{white-space:nowrap}
 @media(prefers-reduced-motion:reduce){html.anubis-desktop-app .anubis-vision-hud *,html.anubis-desktop-app .anubis-hand-tracking-layer{animation:none!important;transition:none!important}}
+
+
+/* Compact liquid arch navigation — Windows desktop only */
+html.anubis-desktop-app .desktop-arch-nav{
+ position:fixed!important;z-index:120!important;left:0!important;top:50%!important;
+ width:14px!important;height:min(590px,82vh)!important;min-height:390px!important;
+ transform:translate(-4px,-50%)!important;overflow:visible!important;
+ border:1px solid #72dff044!important;border-left:0!important;
+ border-radius:0 52% 52% 0 / 0 50% 50% 0!important;
+ background:linear-gradient(105deg,#07121bd9 0%,#102b3beF 58%,#14394adf 100%)!important;
+ box-shadow:8px 0 32px #0004,inset -1px 0 #a4f2ff24!important;
+ backdrop-filter:blur(18px) saturate(155%)!important;-webkit-backdrop-filter:blur(18px) saturate(155%)!important;
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ gap:10px!important;padding:20px 0!important;opacity:.82!important;
+ transition:width .48s cubic-bezier(.2,.85,.2,1),transform .48s cubic-bezier(.2,.85,.2,1),opacity .3s ease,border-radius .48s ease!important;
+}
+html.anubis-desktop-app .desktop-arch-nav.is-open{
+ width:204px!important;transform:translate(0,-50%)!important;opacity:1!important;
+ border-radius:0 52% 52% 0 / 0 50% 50% 0!important;
+ box-shadow:12px 0 42px #0006,0 0 26px #35d9ed16,inset -1px 0 #a4f2ff40!important;
+}
+html.anubis-desktop-app .desktop-arch-nav:before{
+ content:"";position:absolute;inset:12px 5px 12px 0;border-radius:0 50% 50% 0;
+ border-right:1px solid #74e6ff38;pointer-events:none;opacity:.8;
+}
+html.anubis-desktop-app .desktop-arch-grip{
+ position:absolute!important;right:-8px!important;top:50%!important;transform:translateY(-50%)!important;
+ width:16px!important;height:74px!important;padding:0!important;border:1px solid #77e5f477!important;
+ border-radius:0 12px 12px 0!important;background:linear-gradient(90deg,#0c2634,#17485a)!important;
+ cursor:pointer!important;display:grid!important;place-items:center!important;box-shadow:4px 0 16px #0005!important;
+}
+html.anubis-desktop-app .desktop-arch-grip span{width:3px;height:28px;border-radius:5px;background:#8ceeff;box-shadow:0 0 9px #43dfff;display:block}
+html.anubis-desktop-app .desktop-arch-track{position:relative;z-index:1;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:12px 7px;box-sizing:border-box;opacity:0;pointer-events:none;transition:opacity .18s ease .04s}
+html.anubis-desktop-app .desktop-arch-nav.is-open .desktop-arch-track{opacity:1;pointer-events:auto}
+html.anubis-desktop-app .desktop-arch-item{
+ position:relative!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important;
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:11px!important;
+ padding:0 10px!important;margin:0!important;overflow:visible!important;white-space:nowrap!important;
+ border:1px solid #9cefff20!important;border-radius:50%!important;background:linear-gradient(145deg,#17384b,#0a1722)!important;
+ color:#a9d9e5!important;box-shadow:0 4px 14px #0004,inset 0 1px #ffffff18!important;
+ cursor:pointer!important;transform:translateX(var(--arch-x,0)) scale(.94)!important;
+ transition:width .32s ease,transform .35s cubic-bezier(.2,.8,.2,1),filter .3s ease,opacity .3s ease,border-radius .3s ease,background .3s ease!important;
+}
+html.anubis-desktop-app .desktop-arch-item:nth-child(1),html.anubis-desktop-app .desktop-arch-item:nth-child(11){--arch-x:-16px}
+html.anubis-desktop-app .desktop-arch-item:nth-child(2),html.anubis-desktop-app .desktop-arch-item:nth-child(10){--arch-x:-8px}
+html.anubis-desktop-app .desktop-arch-item:nth-child(3),html.anubis-desktop-app .desktop-arch-item:nth-child(9){--arch-x:0px}
+html.anubis-desktop-app .desktop-arch-item:nth-child(4),html.anubis-desktop-app .desktop-arch-item:nth-child(8){--arch-x:7px}
+html.anubis-desktop-app .desktop-arch-item:nth-child(5),html.anubis-desktop-app .desktop-arch-item:nth-child(7){--arch-x:12px}
+html.anubis-desktop-app .desktop-arch-item:nth-child(6){--arch-x:15px}
+html.anubis-desktop-app .desktop-arch-item svg{flex:0 0 18px;color:#68dff4;filter:drop-shadow(0 0 5px #35cde955)}
+html.anubis-desktop-app .desktop-arch-item span{font-size:10px;font-weight:750;letter-spacing:.45px;opacity:0;transform:translateX(-8px);transition:opacity .2s ease,transform .28s ease}
+html.anubis-desktop-app .desktop-arch-nav.is-open .desktop-arch-item{width:160px!important;border-radius:18px!important;transform:translateX(var(--arch-x,0)) scale(1)!important}
+html.anubis-desktop-app .desktop-arch-nav.is-open .desktop-arch-item span{opacity:1;transform:translateX(0)}
+html.anubis-desktop-app .desktop-arch-track:has(.desktop-arch-item:hover) .desktop-arch-item:not(:hover){filter:blur(2px) saturate(.45);opacity:.38;transform:translateX(var(--arch-x,0)) scale(.84)!important}
+html.anubis-desktop-app .desktop-arch-item:hover,html.anubis-desktop-app .desktop-arch-item.active{
+ border-color:#75eaffb0!important;color:#f1fcff!important;
+ background:linear-gradient(115deg,#1c566b,#16344b 62%,#173d4a)!important;
+ box-shadow:0 0 0 1px #53d9ef2c,0 0 24px #35d9ed36,inset 0 0 18px #65eaff1d!important;
+ filter:none!important;z-index:3;
+}
+html.anubis-desktop-app .desktop-arch-item:hover svg,html.anubis-desktop-app .desktop-arch-item.active svg{color:#c4f8ff;filter:drop-shadow(0 0 8px #5beaff)}
+html.anubis-desktop-app .desktop-arch-pin{
+ position:absolute!important;bottom:12px!important;right:13px!important;width:25px!important;height:25px!important;
+ padding:0!important;border:1px solid #7fe7f744!important;border-radius:50%!important;background:#0c202c!important;
+ color:#8ceeff!important;font-size:14px!important;line-height:1!important;cursor:pointer!important;
+ opacity:0;pointer-events:none;transition:opacity .2s ease!important
+}
+html.anubis-desktop-app .desktop-arch-nav.is-open .desktop-arch-pin{opacity:1;pointer-events:auto}
+html.anubis-desktop-app .desktop-arch-pin:hover{background:#1a4a5c!important;box-shadow:0 0 15px #35d9ed55!important}
+@media(prefers-reduced-motion:reduce){
+ html.anubis-desktop-app .desktop-arch-nav,html.anubis-desktop-app .desktop-arch-item,html.anubis-desktop-app .desktop-arch-track{transition:none!important}
+}
