@@ -12,7 +12,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-portable-desktop:
     runs-on: windows-latest
@@ -47,6 +47,12 @@ jobs:
           node-version: "22"
       - name: Install project and desktop packaging dependencies
         run: npm install --no-audit --no-fund
+      - name: Stamp this portable build version
+        shell: pwsh
+        run: |
+          $version = "0.2.$env:GITHUB_RUN_NUMBER"
+          npm version $version --no-git-tag-version --allow-same-version
+
       - name: Type-check and build ANUBIS web workspace
         run: npm run build
       - name: Package portable Windows executable
@@ -58,3 +64,12 @@ jobs:
           path: release/ANUBIS-Desktop-*-Portable.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Publish versioned desktop release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v0.2.${{ github.run_number }}
+          name: ANUBIS Desktop v0.2.${{ github.run_number }}
+          generate_release_notes: true
+          files: release/ANUBIS-Desktop-*-Portable.exe
+          fail_on_unmatched_files: true
+
