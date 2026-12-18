@@ -10,6 +10,46 @@ const crypto = require('node:crypto');
 const COMPUTER_AGENT_RESOURCE = 'computer/ANUBIS-Agent.exe';
 const PROTOCOL = 'anubis';
 const DEFAULT_APP_URL = 'https://aarontanofficial.github.io/aarontanofficial-anubis-ai/';
+const RELEASES_API = 'https://api.github.com/repos/aarontanofficial/aarontanofficial-anubis-ai/releases/latest';
+const RELEASE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+let releaseCheckTimer = null;
+let lastNotifiedRelease = null;
+async function checkForDesktopUpdate() {
+  if (process.platform !== 'win32') return;
+  try {
+    const response = await fetch(RELEASES_API, { headers: { 'Accept':'application/vnd.github+json', 'User-Agent':'ANUBIS-Desktop-Updater' }, signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error('GitHub release check returned HTTP ' + response.status);
+    const release = await response.json();
+    if (!release || release.draft || release.prerelease || !release.tag_name) return;
+    const latestBuild = Number(String(release.tag_name).match(/desktop-v0\\.2\\.(\\d+)/i)?.[1] || 0);
+    const currentBuild = Number(String(app.getVersion()).split('.').pop() || 0);
+    if (!latestBuild || latestBuild <= currentBuild || release.tag_name === lastNotifiedRelease) return;
+    const portableAsset = Array.isArray(release.assets) ? release.assets.find(asset => /ANUBIS-Desktop-.*-Portable\\.exe$/i.test(asset.name)) : null;
+    const downloadUrl = portableAsset?.browser_download_url || release.html_url;
+    lastNotifiedRelease = release.tag_name;
+    if (Notification.isSupported()) {
+      const notification = new Notification({
+        title: 'ANUBIS Desktop update available',
+        body: 'Version ' + release.tag_name.replace(/^desktop-v/i, '') + ' is ready. Your current app will not be changed until you approve the update.',
+        silent: false
+      });
+      notification.on('click', () => { void shell.openExternal(downloadUrl); });
+      notification.show();
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('anubis:update-available', {
+        version: release.tag_name.replace(/^desktop-v/i, ''),
+        name: release.name || 'ANUBIS Desktop update',
+        notes: String(release.body || '').slice(0, 1800),
+        downloadUrl,
+        releaseUrl: release.html_url
+      });
+    }
+  } catch (error) {
+    console.warn('[ANUBIS updater] Update check failed:', error.message);
+  }
+}
+
 const configuredUrl = process.env.ANUBIS_DEV_SERVER_URL || process.env.ANUBIS_APP_URL || DEFAULT_APP_URL;
 const appUrl = new URL(configuredUrl);
 appUrl.searchParams.set('desktop', '1');
@@ -542,6 +582,10 @@ if (!hasSingleInstanceLock) {
   }
   app.whenReady().then(() => {
     startLocalTtsCompanion();
+    // Check once at launch, then every 15 minutes while ANUBIS is running.
+    setTimeout(() => { void checkForDesktopUpdate(); }, 12000);
+    releaseCheckTimer = setInterval(() => { void checkForDesktopUpdate(); }, RELEASE_CHECK_INTERVAL_MS);
+
     void startPocketTts();
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
       let requesterOrigin = '';
@@ -571,6 +615,6 @@ if (!hasSingleInstanceLock) {
     if (!voiceShortcutRegistered) console.warn('[ANUBIS] Voice shortcut Ctrl+Shift+Space could not be registered.');
   });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-  app.on('before-quit', () => { globalShortcut.unregisterAll(); quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); if (computerAgentProcess && !computerAgentProcess.killed) { try { computerAgentProcess.kill(); } catch {} computerAgentProcess = null; } });
+  app.on('before-quit', () => { if (releaseCheckTimer) clearInterval(releaseCheckTimer); globalShortcut.unregisterAll(); quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); if (computerAgentProcess && !computerAgentProcess.killed) { try { computerAgentProcess.kill(); } catch {} computerAgentProcess = null; } });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin' || quitting) app.quit(); });
 }
