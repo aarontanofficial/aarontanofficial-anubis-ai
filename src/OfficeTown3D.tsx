@@ -164,7 +164,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
   <div className="office3d-layout"><section className="office3d-scene-panel">
    <div className="office3d-topline"><span>ANUBIS · TOWN VIEW</span><b><i/> LIVE WORKSPACE</b></div>
    <div className="office3d-canvas" ref={mount}/>
-   <div className="office3d-floor-label">MINIATURE OFFICE TOWN · {projects.length} PROJECTS · {agents.length} SPECIALISTS</div>
+   <div className="office3d-floor-label">MINIATURE OFFICE TOWN · {projects.length} PROJECTS · {agents.length-1} SPECIALISTS · 1 MANAGER</div>
    <div className="office3d-agent-strip">{agents.map((a,i)=><button key={a.id} className={selected===a.id?'active':''} onClick={()=>onSelect(a.id)}><span style={{background:TOWN_PALETTE[i%TOWN_PALETTE.length]}}/>{a.name}</button>)}</div>
    <div className="office3d-project-shelf"><b>CONNECTED GITHUB PROJECTS · {projects.length}</b>{projects.length?projects.map(p=><a key={p.id} href={p.repository_url||undefined} target={p.repository_url?'_blank':undefined} rel="noreferrer" onClick={e=>{e.preventDefault();setSelectedProject(p.id);}} className={selectedProject===p.id?'selected':''}><i/><span>{p.name}</span><small>{p.status||'connected'}</small></a>):<small>No repositories connected. Add them in Projects first.</small>}</div>
   </section>
