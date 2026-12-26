@@ -50,7 +50,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
   };
   [[-8,-5],[-6,5],[7,-5],[8,5],[-9,1],[9,1]].forEach(([x,z])=>tree(x,z));
   for(const x of [-10,10]){const pole=box(scene,.07,2.5,.07,'#53606a',x,1.15,0);box(scene,.5,.1,.35,'#f5dca0',x,2.42,0, new THREE.MeshStandardMaterial({color:'#f7e4b5',emissive:'#e6b45d',emissiveIntensity:night?2:.25}));}
-  const positions:[number,number][]=[[-5.3,-3.3],[0,-3.3],[5.3,-3.3],[-2.65,3.45],[2.65,3.45]];
+  const positions:[number,number][]=[[-5.3,-4.6],[0,-4.6],[5.3,-4.6],[-5.3,0],[0,0],[5.3,0],[-5.3,4.6],[0,4.6],[5.3,4.6]];
   const buildings:THREE.Group[]=[],workers:THREE.Group[]=[],desks:THREE.Group[]=[];
   const clickable:THREE.Object3D[]=[];
   const makeWorker=(parent:THREE.Object3D,i:number)=>{
@@ -74,7 +74,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
    const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
    const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.35,.58),new THREE.MeshBasicMaterial({map:tex}));sign.position.set(0,2.45,1.52);parent.add(sign);
   };
-  agents.slice(0,5).forEach((agent,i)=>{
+  agents.slice(0,9).forEach((agent,i)=>{
    const [x,z]=positions[i],building=new THREE.Group();building.position.set(x,0,z);scene.add(building);buildings.push(building);
    const wall=mat(['#e9d7bc','#d6e4e4','#e5d8c8','#ddd3e9','#efd5cc'][i],.88),roof=mat(['#a76552','#4f7481','#718b64','#796b91','#9a655e'][i],.7),trim=mat('#fff3df');
    // Open-front, cutaway architecture keeps the tiny people and desks visible from outside.
@@ -98,7 +98,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
    const lamp=new THREE.PointLight('#ffe1a8',night?9:2.5,4);lamp.position.set(0,2.25,.5);building.add(lamp);
   });
   // Community square centrepiece.
-  const fountain=new THREE.Group();fountain.position.set(0,0,.25);scene.add(fountain);
+  const fountain=new THREE.Group();fountain.position.set(0,0,8.3);scene.add(fountain);
   const water=mat('#76bdd0',.25,.25);const basin=new THREE.Mesh(new THREE.CylinderGeometry(.75,.82,.22,24),mat('#d7d1c4'));basin.position.y=.1;fountain.add(basin);
   const pool=new THREE.Mesh(new THREE.CylinderGeometry(.63,.63,.04,24),water);pool.position.y=.23;fountain.add(pool);
   const conversations:{pair:number[];until:number;bubble:THREE.Sprite|null;line:number;lastLine:number;tick:number}={pair:[0,1],until:0,bubble:null,line:0,lastLine:0,tick:0};
@@ -107,7 +107,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
    [1,2,['Can you review these numbers?','I am checking the figures now.','I will send you the summary shortly.']],
    [2,3,['We have a team meeting soon.','I will prepare the notes and action list.','Perfect. Let us sync after lunch.']],
    [3,4,['The latest update is ready.','I will prepare a clear announcement.','Let us double-check the details.']],
-   [4,0,['Anything urgent on the board?','Just two priorities for today.','I will keep an eye on them.']]
+   [4,0,['Anything urgent on the board?','Just two priorities for today.','I will keep an eye on them.']],\n   [5,6,['The campaign brief is ready for review.','I am shaping the visual direction now.','Let us keep the brand consistent.']],\n   [6,7,['The creative concept is ready for drafting.','I am preparing platform-specific content.','I will keep the copy aligned with the brief.']],\n   [7,8,['The content plan is ready to measure.','I will define the reporting metrics.','We will review the results after launch.']],\n   [8,0,['Marketing results are ready for review.','I will include the key findings in the brief.','Keep the recommendations measurable.']]
   ];
   const createBubble=(speaker:string,message:string)=>{
    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=256;const ctx=canvas.getContext('2d')!;
@@ -144,7 +144,7 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
    renderer.render(scene,camera);
   };
   animate();
-  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h,halfWidth=8.7,halfHeight=halfWidth/Math.max(.58,aspect);camera.left=-halfWidth;camera.right=halfWidth;camera.top=halfHeight;camera.bottom=-halfHeight;camera.updateProjectionMatrix();renderer.setSize(w,h);};
+  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight),aspect=w/h,halfHeight=Math.max(6.5,8.7/Math.max(.58,aspect)),halfWidth=halfHeight*aspect;camera.left=-halfWidth;camera.right=halfWidth;camera.top=halfHeight;camera.bottom=-halfHeight;camera.updateProjectionMatrix();renderer.setSize(w,h);};
   const observer=new ResizeObserver(resize);observer.observe(host);resize();
   const onVisibility=()=>{if(document.hidden)cancelAnimationFrame(raf);else animate();};document.addEventListener('visibilitychange',onVisibility);
   return ()=>{
