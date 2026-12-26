@@ -107,7 +107,11 @@ export default function OfficeAgents3D({agents,projects,weather,selected,selecte
    [1,2,['Can you review these numbers?','I am checking the figures now.','I will send you the summary shortly.']],
    [2,3,['We have a team meeting soon.','I will prepare the notes and action list.','Perfect. Let us sync after lunch.']],
    [3,4,['The latest update is ready.','I will prepare a clear announcement.','Let us double-check the details.']],
-   [4,0,['Anything urgent on the board?','Just two priorities for today.','I will keep an eye on them.']],\n   [5,6,['The campaign brief is ready for review.','I am shaping the visual direction now.','Let us keep the brand consistent.']],\n   [6,7,['The creative concept is ready for drafting.','I am preparing platform-specific content.','I will keep the copy aligned with the brief.']],\n   [7,8,['The content plan is ready to measure.','I will define the reporting metrics.','We will review the results after launch.']],\n   [8,0,['Marketing results are ready for review.','I will include the key findings in the brief.','Keep the recommendations measurable.']]
+   [4,0,['Anything urgent on the board?','Just two priorities for today.','I will keep an eye on them.']],
+   [5,6,['The campaign brief is ready for review.','I am shaping the visual direction now.','Let us keep the brand consistent.']],
+   [6,7,['The creative concept is ready for drafting.','I am preparing platform-specific content.','I will keep the copy aligned with the brief.']],
+   [7,8,['The content plan is ready to measure.','I will define the reporting metrics.','We will review the results after launch.']],
+   [8,0,['Marketing results are ready for review.','I will include the key findings in the brief.','Keep the recommendations measurable.']]
   ];
   const createBubble=(speaker:string,message:string)=>{
    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=256;const ctx=canvas.getContext('2d')!;
