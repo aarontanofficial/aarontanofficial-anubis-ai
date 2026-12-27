@@ -1340,3 +1340,47 @@ html:not(.anubis-desktop-app) .command-empty,html:not(.anubis-desktop-app) .comm
  html:not(.anubis-desktop-app) .command-status-strip b{font-size:17px}
 }
 @media(prefers-reduced-motion:reduce){html:not(.anubis-desktop-app) .command-launch-grid>button,html:not(.anubis-desktop-app) .command-relay-card{transition:none}}
+
+
+/* iPhone Safari fit: keep the PWA at its natural device width without requiring pinch-zoom. */
+html:not(.anubis-desktop-app),html:not(.anubis-desktop-app) body{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:clip;
+}
+html:not(.anubis-desktop-app) #root,
+html:not(.anubis-desktop-app) .shell,
+html:not(.anubis-desktop-app) .main,
+html:not(.anubis-desktop-app) .page-overview,
+html:not(.anubis-desktop-app) .command-overview,
+html:not(.anubis-desktop-app) .command-dashboard-grid,
+html:not(.anubis-desktop-app) .command-main-column,
+html:not(.anubis-desktop-app) .command-side-column{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+}
+@media(max-width:600px){
+  html:not(.anubis-desktop-app) .command-status-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html:not(.anubis-desktop-app) .command-status-strip>div{padding:12px 11px;border-right:1px solid #e7edf2;border-bottom:1px solid #e7edf2}
+  html:not(.anubis-desktop-app) .command-status-strip>div:nth-child(even){border-right:0}
+  html:not(.anubis-desktop-app) .command-status-strip>div:nth-last-child(-n+2){border-bottom:0}
+  html:not(.anubis-desktop-app) .command-dashboard-grid{grid-template-columns:minmax(0,1fr)}
+  html:not(.anubis-desktop-app) .command-section-heading,
+  html:not(.anubis-desktop-app) .command-card-heading{min-width:0;flex-wrap:wrap}
+  html:not(.anubis-desktop-app) .command-relay-card{min-width:0;flex-wrap:wrap}
+  html:not(.anubis-desktop-app) .command-relay-copy{min-width:0;overflow-wrap:anywhere}
+  html:not(.anubis-desktop-app) .command-relay-open{white-space:normal}
+}
+@media(max-width:480px){
+  html:not(.anubis-desktop-app) .main{padding:16px 12px calc(94px + env(safe-area-inset-bottom))}
+  html:not(.anubis-desktop-app) .command-welcome{grid-template-columns:minmax(0,1fr);padding:19px 17px}
+  html:not(.anubis-desktop-app) .command-orb-wrap{display:none}
+  html:not(.anubis-desktop-app) .command-welcome h2{font-size:clamp(27px,8vw,32px);overflow-wrap:anywhere}
+  html:not(.anubis-desktop-app) .command-welcome p{overflow-wrap:anywhere}
+  html:not(.anubis-desktop-app) .command-welcome-actions{align-items:stretch}
+  html:not(.anubis-desktop-app) .command-welcome-actions button{justify-content:center;max-width:100%}
+  html:not(.anubis-desktop-app) .command-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html:not(.anubis-desktop-app) .command-launch-grid>button{min-width:0}
+}
