@@ -36,7 +36,6 @@ export default function CinematicStudio(){
  const [duration,setDuration]=useState('30');
  const [genre,setGenre]=useState('Cinematic realism');
  const [refreshing,setRefreshing]=useState(false);
- const [worker,setWorker]=useState<'not_connected'|'checking'>('not_connected');
  const current=useMemo(()=>jobs.find(j=>j.id===selected)||jobs[0]||null,[jobs,selected]);
  const load=useCallback(async()=>{
   if(!supabase){setError('ANUBIS database is not configured in this build.');setLoading(false);return;}
@@ -86,7 +85,6 @@ export default function CinematicStudio(){
    await load();
   }catch(e:any){setError(e?.message||'Could not approve brief.');}finally{setSaving(false);}
  };
- const checkWorker=()=>{setWorker('checking');window.setTimeout(()=>setWorker('not_connected'),700);};
  const signedAssets=async()=>{if(!supabase)return;const client=supabase;const paths=assets.filter(a=>a.storage_path).slice(0,6);const out=await Promise.all(paths.map(async a=>{const {data}=await client.storage.from('cinematic-assets').createSignedUrl(a.storage_path!,300);return {id:a.id,url:data?.signedUrl};}));return out;};
  const [assetUrls,setAssetUrls]=useState<Record<string,string>>({});
  useEffect(()=>{let alive=true;void signedAssets().then(rows=>{if(!alive||!rows)return;setAssetUrls(Object.fromEntries(rows.filter(x=>x.url).map(x=>[x.id,x.url!])));});return()=>{alive=false;};},[assets]);
@@ -97,7 +95,7 @@ export default function CinematicStudio(){
   </div>
   <div className="cinema-status-strip">
    <div><span className="cinema-status-dot good"/><b>Private workspace</b><small>{note||'Account-scoped production records'}</small></div>
-   <div><span className="cinema-status-dot warn"/><b>Render worker</b><small>{worker==='checking'?'Checking local connection…':'Not connected · no jobs will render yet'}</small><button onClick={checkWorker} disabled={worker==='checking'}><RefreshCw size={12}/> Check</button></div>
+   <div><span className="cinema-status-dot warn"/><b>Render worker</b><small>Not connected · no jobs will render yet</small></div>
    <div><span className="cinema-status-dot neutral"/><b>Spend policy</b><small>Free-first · paid routes disabled</small></div>
   </div>
   {error&&<div className="cinema-alert"><LockKeyhole size={17}/><span>{error}</span><button onClick={()=>void load()}><RefreshCw size={14}/> Retry</button></div>}
