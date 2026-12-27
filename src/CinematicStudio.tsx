@@ -87,7 +87,7 @@ export default function CinematicStudio(){
   }catch(e:any){setError(e?.message||'Could not approve brief.');}finally{setSaving(false);}
  };
  const checkWorker=()=>{setWorker('checking');window.setTimeout(()=>setWorker('not_connected'),700);};
- const signedAssets=async()=>{if(!supabase)return;const paths=assets.filter(a=>a.storage_path).slice(0,6);const out=await Promise.all(paths.map(async a=>{const {data}=await supabase.storage.from('cinematic-assets').createSignedUrl(a.storage_path!,300);return {id:a.id,url:data?.signedUrl};}));return out;};
+ const signedAssets=async()=>{if(!supabase)return;const client=supabase;const paths=assets.filter(a=>a.storage_path).slice(0,6);const out=await Promise.all(paths.map(async a=>{const {data}=await client.storage.from('cinematic-assets').createSignedUrl(a.storage_path!,300);return {id:a.id,url:data?.signedUrl};}));return out;};
  const [assetUrls,setAssetUrls]=useState<Record<string,string>>({});
  useEffect(()=>{let alive=true;void signedAssets().then(rows=>{if(!alive||!rows)return;setAssetUrls(Object.fromEntries(rows.filter(x=>x.url).map(x=>[x.id,x.url!])));});return()=>{alive=false;};},[assets]);
  return <section className="cinema-page">
