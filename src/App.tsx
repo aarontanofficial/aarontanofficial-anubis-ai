@@ -1327,8 +1327,9 @@ const addActionRequest=async()=>{
   <div className="command-welcome">
    <div className="command-welcome-copy">
     <span className="command-kicker"><i/> ANUBIS PERSONAL COMMAND CENTER · ONLINE</span>
-    <h2>Welcome home, <em>Sir.</em></h2>
-    <p>I've got things under control. What are we taking care of?</p>
+    <span className="command-date">{new Date().toLocaleDateString('en-PH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span>
+    <h2>Good to have you back, <em>Sir.</em></h2>
+    <p>Your workspace is ready. Here is what is connected, what needs attention, and where we can move next.</p>
     <div className="command-welcome-actions">
      <button className="command-primary-action" onClick={()=>setActivePanel('chat')}><MessageSquare size={16}/> Talk to ANUBIS <ArrowUp size={14}/></button>
      <button className="command-secondary-action" onClick={requestReport}><FileText size={15}/> Prepare a report</button>
@@ -1347,10 +1348,12 @@ const addActionRequest=async()=>{
    <div className="command-main-column">
     <div className="command-section-heading"><div><span className="command-kicker">YOUR WORKSPACE</span><h3>What needs your attention?</h3></div><span className="command-live-label"><i/> LIVE WORKSPACE</span></div>
     <div className="command-launch-grid">
-     <button onClick={()=>setActivePanel('projects')}><span className="command-launch-icon"><Github size={19}/></span><b>Projects</b><small>Review {projects.length} connected repositories</small><span className="command-link">Open projects <ArrowUp size={13}/></span></button>
-     <button onClick={()=>setActivePanel('tasks')}><span className="command-launch-icon"><CalendarClock size={19}/></span><b>Tasks & reminders</b><small>{reminders.length} saved reminders to track</small><span className="command-link">View schedule <ArrowUp size={13}/></span></button>
-     <button onClick={()=>setActivePanel('actions')}><span className="command-launch-icon"><ShieldCheck size={19}/></span><b>Action center</b><small>Review requests before anything changes</small><span className="command-link">Review actions <ArrowUp size={13}/></span></button>
-     <button onClick={()=>setActivePanel('reports')}><span className="command-launch-icon"><FileText size={19}/></span><b>Reports</b><small>Project intelligence and activity summaries</small><span className="command-link">Open reports <ArrowUp size={13}/></span></button>
+     <button onClick={()=>setActivePanel('morning')}><span className="command-launch-icon"><CalendarClock size={19}/></span><b>Morning Brief</b><small>Your daily intelligence, schedule and priorities</small><span className="command-link">Open brief <ArrowUp size={13}/></span></button>
+     <button onClick={()=>setActivePanel('projects')}><span className="command-launch-icon"><Github size={19}/></span><b>Project Intelligence</b><small>{projects.length} connected repositories in your workspace</small><span className="command-link">Explore projects <ArrowUp size={13}/></span></button>
+     <button onClick={()=>setActivePanel('relay')}><span className="command-launch-icon"><Inbox size={19}/></span><b>AI-to-AI Relay</b><small>Review campaign briefs from Company ChatGPT</small><span className="command-link">Open relay inbox <ArrowUp size={13}/></span></button>
+     <button onClick={()=>setActivePanel('actions')}><span className="command-launch-icon"><ShieldCheck size={19}/></span><b>Approval Center</b><small>{actions.filter(a=>a.status==='pending'||a.status==='awaiting_approval').length} requests awaiting your decision</small><span className="command-link">Review approvals <ArrowUp size={13}/></span></button>
+     <button onClick={()=>setActivePanel('tasks')}><span className="command-launch-icon"><ListTodo size={19}/></span><b>Tasks & reminders</b><small>{reminders.length} saved reminders to keep on track</small><span className="command-link">View schedule <ArrowUp size={13}/></span></button>
+     <button onClick={()=>setActivePanel('reports')}><span className="command-launch-icon"><FileText size={19}/></span><b>Reports & insights</b><small>Workspace reports and operational summaries</small><span className="command-link">Open reports <ArrowUp size={13}/></span></button>
     </div>
     <div className="command-data-card">
      <div className="command-card-heading"><div><span className="command-kicker">CONNECTED REPOSITORIES</span><h3>Project intelligence</h3></div><button onClick={()=>setActivePanel('projects')}>View all <ArrowUp size={13}/></button></div>
@@ -1363,12 +1366,17 @@ const addActionRequest=async()=>{
      {ahbaReports.length?ahbaReports.slice(0,4).map(r=><div className="command-report-row" key={r.report_date}><div><b>{r.report_date}</b><small>{r.leonardo_updated?'Leonardo updated':'No Leonardo update detected'} · {r.imported_rows} imported rows · {r.manual_corrections} corrections</small></div><span className={r.leonardo_updated?'command-report-good':'command-report-warn'}>{r.leonardo_updated?'UPDATED':'NO UPDATE'}</span></div>):<p className="command-empty">No daily tally report is available yet.</p>}
      {ahbaNote&&<small className="command-note">{ahbaNote}</small>}
     </div>
+    <button className="command-relay-card" onClick={()=>setActivePanel('relay')}>
+     <span className="command-relay-mark"><Inbox size={18}/></span>
+     <span className="command-relay-copy"><small>COMPANY CHATGPT · AI-TO-AI BRIDGE</small><b>Relay Inbox</b><em>Incoming briefs are held for your review. Nothing is published or approved automatically.</em></span>
+     <span className="command-relay-open">Open <ArrowUp size={14}/></span>
+    </button>
     <div className="command-system-card">
      <div className="command-card-heading"><div><span className="command-kicker">SYSTEM OVERVIEW</span><h3>All systems at a glance</h3></div><Radio size={17}/></div>
-     <div className="command-system-row"><span>AI service</span><b><i className="dot green"/> Groq online</b></div>
-     <div className="command-system-row"><span>GitHub workspace</span><b><i className="dot green"/> {projects.some(p=>p.source_type==='github')?'Connected':'Ready'}</b></div>
-     <div className="command-system-row"><span>Supabase workspace</span><b><i className={'dot '+(isConfigured?'green':'')}/> {isConfigured?'Connected':'Not configured'}</b></div>
-     <div className="command-system-row"><span>Windows bridge</span><b>{remoteDevices.some(d=>!d.revoked_at)?'Paired':'Not paired'}</b></div>
+     <div className="command-system-row"><span>ANUBIS assistant</span><b><i className={'dot '+(!busy?'green':'')}/> {busy?'Processing':'Ready for your command'}</b></div>
+     <div className="command-system-row"><span>GitHub workspace</span><b><i className={'dot '+(projects.some(p=>p.source_type==='github')?'green':'')}/> {projects.some(p=>p.source_type==='github')?'Repositories linked':'No repositories linked'}</b></div>
+     <div className="command-system-row"><span>Supabase connection</span><b><i className={'dot '+(isConfigured?'green':'')}/> {isConfigured?'Configured':'Not configured'}</b></div>
+     <div className="command-system-row"><span>Windows bridge</span><b><i className={'dot '+(remoteDevices.some(d=>!d.revoked_at&&d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000)?'green':'')}/>{remoteDevices.some(d=>!d.revoked_at&&d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000)?'Connected':remoteDevices.some(d=>!d.revoked_at)?'Paired · offline':'Not paired'}</b></div>
      <div className="command-autonomy"><ShieldCheck size={16}/><span><b>Balanced autonomy</b><small>Sensitive actions always require your approval.</small></span></div>
     </div>
    </aside>
