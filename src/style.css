@@ -1227,3 +1227,116 @@ html.anubis-desktop-app .page-overview>header{display:none!important}
  .office3d-compose textarea,.office3d-compose select{font-size:14px}
  .office3d-agent-strip button{font-size:10px}
 }
+
+
+/* ANUBIS PWA command centre — pearl, azure and deep-pine refinement.
+   Scoped away from the Windows desktop shell by design. */
+html:not(.anubis-desktop-app) body{background:#f2f5f7;color:#18242d}
+html:not(.anubis-desktop-app) .shell{background:#f3f6f8}
+html:not(.anubis-desktop-app) .sidebar{background:rgba(252,253,253,.96);border-color:#dce5e9;color:#24323b;box-shadow:8px 0 28px #183b4a08}
+html:not(.anubis-desktop-app) .brand{padding-bottom:30px}
+html:not(.anubis-desktop-app) .brandmark{border-color:#d5e2e8;background:linear-gradient(145deg,#eff7fa,#e5edf1);color:#1d6282;box-shadow:inset 0 1px #fff}
+html:not(.anubis-desktop-app) .brand b{color:#17272f}
+html:not(.anubis-desktop-app) .brand small{color:#7b9099}
+html:not(.anubis-desktop-app) .navlabel{color:#87979d}
+html:not(.anubis-desktop-app) .nav{color:#60727b}
+html:not(.anubis-desktop-app) .nav:hover{background:#edf4f6;color:#214b5c}
+html:not(.anubis-desktop-app) .nav.active{color:#155f88;background:#e7f2f8;box-shadow:inset 3px 0 #287db5}
+html:not(.anubis-desktop-app) .source{color:#526872}
+html:not(.anubis-desktop-app) .source i{color:#87979d}
+html:not(.anubis-desktop-app) .security{border-color:#dce9e4;background:#f3f8f5;color:#36765d}
+html:not(.anubis-desktop-app) .security b{color:#285b48}
+html:not(.anubis-desktop-app) .security small{color:#718d80}
+html:not(.anubis-desktop-app) .profile{border-color:#e1e8eb;color:#33444d}
+html:not(.anubis-desktop-app) .profile small{color:#84939a}
+html:not(.anubis-desktop-app) .avatar{background:#e5eff3;color:#285b72}
+html:not(.anubis-desktop-app) .main{color:#1b2a32}
+html:not(.anubis-desktop-app) .page-overview{background:radial-gradient(ellipse at 76% -10%,#e3f0f5 0%,#f4f7f8 43%,#eff3f4 100%)}
+html:not(.anubis-desktop-app) .page-overview>header{align-items:center;margin-bottom:18px}
+html:not(.anubis-desktop-app) .page-overview h1{color:#1c2c34;margin:8px 0 0;font-weight:650;letter-spacing:-1.2px}
+html:not(.anubis-desktop-app) .page-overview h1 em{color:#287ba2}
+html:not(.anubis-desktop-app) .page-overview .eyebrow{color:#6e8790}
+html:not(.anubis-desktop-app) .page-overview .pulse{background:#2a9a73;box-shadow:0 0 0 4px #2a9a7318}
+html:not(.anubis-desktop-app) .page-overview .autonomy{border-color:#d7e8df;background:#f7fbf8;color:#3a705b}
+html:not(.anubis-desktop-app) .page-overview .iconbtn{background:#fff;border-color:#dce6e9;color:#526a74}
+html:not(.anubis-desktop-app) .command-overview{gap:16px}
+html:not(.anubis-desktop-app) .command-welcome{min-height:238px;padding:30px 34px;border-color:#244d4d;background:radial-gradient(ellipse at 78% 42%,#315d66 0%,transparent 38%),linear-gradient(112deg,#102d2b 0%,#163c42 58%,#18384b 100%);box-shadow:0 18px 42px #173b3b22,inset 0 1px #ffffff18}
+html:not(.anubis-desktop-app) .command-welcome:before{right:48px;top:-300px;border-color:#a7d3d126;box-shadow:0 0 0 38px #a7d3d10d,0 0 0 78px #a7d3d108}
+html:not(.anubis-desktop-app) .command-kicker{color:#a9c9c5}
+html:not(.anubis-desktop-app) .command-kicker>i{background:#69d3a2;box-shadow:0 0 12px #69d3a288}
+html:not(.anubis-desktop-app) .command-date{display:block;margin-top:13px;color:#a8c0bf;font-size:10px;letter-spacing:.8px}
+html:not(.anubis-desktop-app) .command-welcome h2{margin:8px 0 8px;color:#f4fbf9;font-size:clamp(30px,3.7vw,44px);letter-spacing:-1.7px}
+html:not(.anubis-desktop-app) .command-welcome h2 em{color:#91c8ec}
+html:not(.anubis-desktop-app) .command-welcome p{max-width:600px;color:#c1d5d2;font-size:13px;line-height:1.7}
+html:not(.anubis-desktop-app) .command-primary-action{border-color:#6daed0;background:linear-gradient(115deg,#4b9cc7,#286d9a);box-shadow:0 7px 20px #071f2b44;color:#fff}
+html:not(.anubis-desktop-app) .command-secondary-action{border-color:#527274;background:#ffffff0d;color:#e4f0ed}
+html:not(.anubis-desktop-app) .command-presence{margin-top:17px}
+html:not(.anubis-desktop-app) .command-presence span{color:#c2d6d3}
+html:not(.anubis-desktop-app) .command-orb-wrap .anubis-stage.voice-stage{border-color:#6a98a3;background:radial-gradient(ellipse at 50% 38%,#315e70 0%,#102d39 58%,#0b1d28 100%);box-shadow:0 18px 42px #061a2470}
+html:not(.anubis-desktop-app) .command-status-strip{border-color:#dce6e8;box-shadow:0 8px 26px #1b39440a}
+html:not(.anubis-desktop-app) .command-status-strip span{color:#7a8c92}
+html:not(.anubis-desktop-app) .command-status-strip b{color:#1d3038;font-variant-numeric:tabular-nums}
+html:not(.anubis-desktop-app) .command-status-strip small{color:#849398}
+html:not(.anubis-desktop-app) .command-section-heading h3,html:not(.anubis-desktop-app) .command-card-heading h3{color:#1e333b}
+html:not(.anubis-desktop-app) .command-live-label{color:#688087}
+html:not(.anubis-desktop-app) .command-launch-grid>button{min-height:132px;border-color:#dce6e8;background:linear-gradient(150deg,#fff,#fbfdfd);box-shadow:0 5px 18px #183b4a08}
+html:not(.anubis-desktop-app) .command-launch-grid>button:hover{border-color:#9fc3d1;box-shadow:0 13px 28px #1c526316}
+html:not(.anubis-desktop-app) .command-launch-grid>button:focus-visible,html:not(.anubis-desktop-app) .command-relay-card:focus-visible{outline:3px solid #4d9bc2;outline-offset:3px}
+html:not(.anubis-desktop-app) .command-launch-icon{border-color:#d6e7ed;background:linear-gradient(145deg,#f0f8fa,#e5f0f4);color:#236c8d}
+html:not(.anubis-desktop-app) .command-launch-grid b{color:#243b44}
+html:not(.anubis-desktop-app) .command-launch-grid small{color:#788b91;font-size:11px}
+html:not(.anubis-desktop-app) .command-link{color:#28799c;font-size:10px}
+html:not(.anubis-desktop-app) .command-data-card,html:not(.anubis-desktop-app) .command-system-card{border-color:#dce6e8;background:#fff;box-shadow:0 8px 26px #183b4a09}
+html:not(.anubis-desktop-app) .command-project-row b,html:not(.anubis-desktop-app) .command-report-row b{color:#273d45}
+html:not(.anubis-desktop-app) .command-project-row small,html:not(.anubis-desktop-app) .command-report-row small{color:#819196}
+html:not(.anubis-desktop-app) .command-system-row{border-color:#edf1f2;color:#77898f}
+html:not(.anubis-desktop-app) .command-system-row b{color:#3c555d}
+html:not(.anubis-desktop-app) .command-relay-card{display:flex;align-items:center;gap:12px;width:100%;padding:15px 16px;border:1px solid #d3e3e5;border-radius:15px;background:linear-gradient(115deg,#f0f7f5,#f1f7fb);text-align:left;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+html:not(.anubis-desktop-app) .command-relay-card:hover{transform:translateY(-1px);border-color:#a9c9cd;box-shadow:0 10px 24px #1c526310}
+html:not(.anubis-desktop-app) .command-relay-mark{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:11px;background:#deeeeb;color:#286b62}
+html:not(.anubis-desktop-app) .command-relay-copy{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+html:not(.anubis-desktop-app) .command-relay-copy small{color:#688781;font-size:8px;font-weight:800;letter-spacing:1.1px}
+html:not(.anubis-desktop-app) .command-relay-copy b{color:#23433f;font-size:13px}
+html:not(.anubis-desktop-app) .command-relay-copy em{color:#70847f;font-size:10px;font-style:normal;line-height:1.5}
+html:not(.anubis-desktop-app) .command-relay-open{display:inline-flex;align-items:center;gap:4px;color:#287b79;font-size:10px;font-weight:800}
+html:not(.anubis-desktop-app) .command-system-row .dot{background:#2d9b75;box-shadow:0 0 0 3px #2d9b7517}
+html:not(.anubis-desktop-app) .command-system-row .dot:not(.green){background:#b8c4c6;box-shadow:none}
+html:not(.anubis-desktop-app) .command-autonomy{border-color:#dce9e4;background:#f4f9f6;color:#36765d}
+html:not(.anubis-desktop-app) .command-autonomy b{color:#285b48}
+html:not(.anubis-desktop-app) .command-autonomy small{color:#718d80}
+html:not(.anubis-desktop-app) .command-empty,html:not(.anubis-desktop-app) .command-note{color:#7c8d92}
+@media(max-width:1000px){html:not(.anubis-desktop-app) .command-welcome{grid-template-columns:minmax(0,1fr) 210px}}
+@media(max-width:760px){
+ html:not(.anubis-desktop-app) .page-overview>header{align-items:flex-start;gap:10px}
+ html:not(.anubis-desktop-app) .page-overview>header h1{font-size:25px}
+ html:not(.anubis-desktop-app) .page-overview .autonomy{display:none}
+ html:not(.anubis-desktop-app) .command-welcome{grid-template-columns:minmax(0,1fr) 130px;min-height:0;padding:22px 20px}
+ html:not(.anubis-desktop-app) .command-orb-wrap .anubis-stage.voice-stage{width:126px;height:126px;min-height:126px;border-radius:50%}
+ html:not(.anubis-desktop-app) .command-orb-wrap .anubis-stage.voice-stage b,html:not(.anubis-desktop-app) .command-orb-wrap .anubis-stage.voice-stage .stage-label{display:none}
+ html:not(.anubis-desktop-app) .command-welcome h2{font-size:29px;letter-spacing:-1.1px}
+ html:not(.anubis-desktop-app) .command-welcome p{font-size:12px}
+ html:not(.anubis-desktop-app) .command-welcome-actions{gap:8px;margin-top:15px}
+ html:not(.anubis-desktop-app) .command-welcome-actions button{padding:10px 11px;font-size:11px}
+ html:not(.anubis-desktop-app) .command-presence{gap:10px;margin-top:13px}
+ html:not(.anubis-desktop-app) .command-presence span{font-size:8px}
+ html:not(.anubis-desktop-app) .command-status-strip>div{padding:12px 13px}
+ html:not(.anubis-desktop-app) .command-status-strip b{font-size:18px}
+ html:not(.anubis-desktop-app) .command-dashboard-grid{grid-template-columns:minmax(0,1fr)}
+ html:not(.anubis-desktop-app) .command-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html:not(.anubis-desktop-app) .command-launch-grid>button{min-height:126px;padding:13px}
+ html:not(.anubis-desktop-app) .command-relay-card{align-items:flex-start}
+ html:not(.anubis-desktop-app) .command-relay-open{white-space:nowrap}
+}
+@media(max-width:430px){
+ html:not(.anubis-desktop-app) .main{padding:18px 14px 26px}
+ html:not(.anubis-desktop-app) .command-welcome{grid-template-columns:minmax(0,1fr);padding:20px}
+ html:not(.anubis-desktop-app) .command-orb-wrap{display:none}
+ html:not(.anubis-desktop-app) .command-welcome h2{font-size:30px}
+ html:not(.anubis-desktop-app) .command-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ html:not(.anubis-desktop-app) .command-launch-grid>button{min-height:132px;padding:12px}
+ html:not(.anubis-desktop-app) .command-launch-grid small{font-size:10px}
+ html:not(.anubis-desktop-app) .command-status-strip>div{padding:11px 10px}
+ html:not(.anubis-desktop-app) .command-status-strip span{font-size:7px;letter-spacing:1px}
+ html:not(.anubis-desktop-app) .command-status-strip b{font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){html:not(.anubis-desktop-app) .command-launch-grid>button,html:not(.anubis-desktop-app) .command-relay-card{transition:none}}
