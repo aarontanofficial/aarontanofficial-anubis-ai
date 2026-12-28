@@ -73,7 +73,7 @@ export default function RelayInbox() {
     const client = supabase;
     if (!client) { setError('ANUBIS Supabase is not configured on this device.'); setLoading(false); return; }
     setLoading(true); setError('');
-    const { data, error: queryError } = await supabase
+    const { data, error: queryError } = await client
       .from('anubis_relay_inbox')
       .select('message_id,subject,body,message_type,campaign_id,processing_status,received_at,source_url,attachments,metadata')
       .order('received_at', { ascending: false }).limit(50);
