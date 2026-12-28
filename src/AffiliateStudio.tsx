@@ -50,22 +50,8 @@ export default function AffiliateStudio(){
  const generate=async(item:AffiliateDraft)=>{
   if(!supabase||generating)return;
   setGenerating(item.id);setNote('Groq is preparing a product-specific video script and caption…');
-  const prompt=[
-   'Create a truthful Shopee affiliate short-video content package for the product below.',
-   'Return exactly these headings: HOOK, VOICEOVER, SCENES, CAPTION, HASHTAGS, ACCURACY_NOTES.',
-   'Make a 20-second vertical 9:16 video storyboard with 4–5 scenes. SCENES must give visual direction, on-screen text and approximate seconds.',
-   'Do not invent specifications, material, fit, quality, ratings, stock, shipping promises or customer experiences. If a detail is not supplied, omit it or say to verify it on the live listing.',
-   'If price is supplied, state that it can change and variants may differ. Include a clear affiliate disclosure in the caption.',
-   'Product: '+item.product_title,
-   'Product listing: '+item.product_url,
-   'Affiliate URL: '+item.affiliate_url,
-   'Displayed price supplied by operator: '+(item.price_text||'Not supplied; do not invent'),
-   'Operator notes: '+(item.product_notes||'None'),
-   'Product image URLs supplied: '+(item.image_urls||[]).join(', '),
-   'Keep it compelling, natural, concise, and suitable for TikTok, Facebook Reels and YouTube Shorts.'
-  ].join('\n');
   try{
-   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{message:prompt}});
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{action:'generate_affiliate_content',product:{title:item.product_title,product_url:item.product_url,affiliate_url:item.affiliate_url,price_text:item.price_text,product_notes:item.product_notes,image_urls:item.image_urls}}});
    if(error)throw error;if(data?.error)throw new Error(data.error);if(!data?.reply)throw new Error('Groq did not return a content package.');
    const reply=String(data.reply);
    const captionMatch=reply.match(/CAPTION\s*\n([\s\S]*?)(?=\n(?:HASHTAGS|ACCURACY_NOTES)\s*\n|$)/i);
