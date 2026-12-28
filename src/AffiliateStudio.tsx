@@ -10,6 +10,7 @@ type AffiliateDraft = {
 
 const starterTitle='A.One Baggy Korean-Style Jeans';
 const starterLink='https://s.shopee.ph/9V4AJ5Mp67';
+const starterImage='https://down-ph.img.susercontent.com/file/ph-11134207-7ra0u-mc0jxuw5k1tnaa';
 
 function downloadKit(item:AffiliateDraft){
  const payload={product:item.product_title,product_url:item.product_url,affiliate_url:item.affiliate_url,price:item.price_text,images:item.image_urls,script:item.script,caption:item.caption,disclosure:'Affiliate link: I may earn a commission from qualifying purchases.',status:item.status};
@@ -20,7 +21,7 @@ function downloadKit(item:AffiliateDraft){
 
 async function renderAffiliateClip(item:AffiliateDraft):Promise<Blob>{
  if(typeof MediaRecorder==='undefined')throw new Error('This browser does not support local video recording. Open ANUBIS Desktop or a supported desktop browser.');
- const imageUrl=item.image_urls?.[0];
+ const imageUrl=item.image_urls?.[0]||(item.product_title===starterTitle?starterImage:'');
  if(!imageUrl)throw new Error('Add at least one direct product image URL before rendering. ANUBIS will not substitute an unrelated product photo.');
  const photo=await new Promise<HTMLImageElement>((resolve,reject)=>{
   const image=new Image();image.crossOrigin='anonymous';image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('The product image could not be loaded with export permission. Use a direct image URL whose host allows cross-origin access.'));image.src=imageUrl;
@@ -76,7 +77,7 @@ export default function AffiliateStudio(){
  const [productUrl,setProductUrl]=useState(starterLink);
  const [affiliateUrl,setAffiliateUrl]=useState(starterLink);
  const [price,setPrice]=useState('');
- const [images,setImages]=useState('');
+ const [images,setImages]=useState(starterImage);
  const [notes,setNotes]=useState('');
  const [busy,setBusy]=useState(false);
  const [generating,setGenerating]=useState<string|null>(null);
@@ -106,7 +107,7 @@ export default function AffiliateStudio(){
   if(!supabase||generating)return;
   setGenerating(item.id);setNote('Groq is preparing a product-specific video script and caption…');
   try{
-   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{action:'generate_affiliate_content',product:{title:item.product_title,product_url:item.product_url,affiliate_url:item.affiliate_url,price_text:item.price_text,product_notes:item.product_notes,image_urls:item.image_urls}}});
+   const {data,error}=await supabase.functions.invoke('anubis-agent',{body:{action:'generate_affiliate_content',product:{title:item.product_title,product_url:item.product_url,affiliate_url:item.affiliate_url,price_text:item.price_text,product_notes:item.product_notes,image_urls:item.image_urls?.length?item.image_urls:(item.product_title===starterTitle?[starterImage]:[])}}});
    if(error)throw error;if(data?.error)throw new Error(data.error);if(!data?.reply)throw new Error('Groq did not return a content package.');
    const reply=String(data.reply);
    const captionMatch=reply.match(/CAPTION\s*\n([\s\S]*?)(?=\n(?:HASHTAGS|ACCURACY_NOTES)\s*\n|$)/i);
