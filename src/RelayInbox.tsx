@@ -70,7 +70,8 @@ export default function RelayInbox() {
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
 
   const loadMessages = useCallback(async () => {
-    if (!supabase) { setError('ANUBIS Supabase is not configured on this device.'); setLoading(false); return; }
+    const client = supabase;
+    if (!client) { setError('ANUBIS Supabase is not configured on this device.'); setLoading(false); return; }
     setLoading(true); setError('');
     const { data, error: queryError } = await supabase
       .from('anubis_relay_inbox')
@@ -84,7 +85,7 @@ export default function RelayInbox() {
       const hydrated = await Promise.all(rows.map(async (message) => {
         const attachments = await Promise.all((message.attachments || []).map(async (attachment) => {
           if (!attachment.storage_ready || !attachment.storage_path) return attachment;
-          const { data: signed, error: signError } = await supabase.storage.from('anubis-relay-assets').createSignedUrl(attachment.storage_path, 3600);
+          const { data: signed, error: signError } = await client.storage.from('anubis-relay-assets').createSignedUrl(attachment.storage_path, 3600);
           return { ...attachment, signed_url: signError ? undefined : signed?.signedUrl };
         }));
         return { ...message, attachments };
