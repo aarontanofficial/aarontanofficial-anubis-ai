@@ -1,7 +1,7 @@
 name: Build ANUBIS AI
 on:
   push:
-    branches: [main]
+    branches: [main, feature/affiliate-studio-foundation]
   pull_request:
     branches: [main]
 jobs:
