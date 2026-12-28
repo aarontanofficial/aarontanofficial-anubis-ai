@@ -17,6 +17,59 @@ function downloadKit(item:AffiliateDraft){
  const anchor=document.createElement('a');anchor.href=url;anchor.download=(item.product_title||'affiliate-content').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-content-kit.json';anchor.click();URL.revokeObjectURL(url);
 }
 
+
+async function renderAffiliateClip(item:AffiliateDraft):Promise<Blob>{
+ if(typeof MediaRecorder==='undefined')throw new Error('This browser does not support local video recording. Open ANUBIS Desktop or a supported desktop browser.');
+ const imageUrl=item.image_urls?.[0];
+ if(!imageUrl)throw new Error('Add at least one direct product image URL before rendering. ANUBIS will not substitute an unrelated product photo.');
+ const photo=await new Promise<HTMLImageElement>((resolve,reject)=>{
+  const image=new Image();image.crossOrigin='anonymous';image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('The product image could not be loaded with export permission. Use a direct image URL whose host allows cross-origin access.'));image.src=imageUrl;
+ });
+ const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;
+ const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas video rendering is unavailable.');
+ const stream=canvas.captureStream(30);
+ const mimeTypes=['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm'];
+ const mimeType=mimeTypes.find(type=>MediaRecorder.isTypeSupported(type));
+ const recorder=mimeType?new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6500000}):new MediaRecorder(stream);
+ const chunks:BlobPart[]=[];
+ const finished=new Promise<Blob>((resolve,reject)=>{
+  recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+  recorder.onerror=()=>reject(new Error('The browser video recorder failed.'));
+  recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||'video/webm'}));
+ });
+ const scenes=[
+  {headline:'NEED A CLEANER FIT?',sub:'A fresh look starts with the right pair.'},
+  {headline:item.product_title.toUpperCase(),sub:'Take a closer look at this Shopee find.'},
+  {headline:'CHECK THE OPTIONS',sub:'See available variants and details on the listing.'},
+  {headline:'YOUR NEXT FIT?',sub:'Tap the link and check it out on Shopee.'}
+ ];
+ const draw=(index:number,progress:number)=>{
+  const w=canvas.width,h=canvas.height;
+  const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#07111f');bg.addColorStop(1,'#132e38');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+  const scale=Math.max(w/photo.width,h/photo.height);const iw=photo.width*scale,ih=photo.height*scale;
+  const zoom=1.02+progress*0.045;const dw=iw*zoom,dh=ih*zoom;
+  ctx.save();ctx.globalAlpha=0.92;ctx.drawImage(photo,(w-dw)/2,(h-dh)/2,dw,dh);ctx.restore();
+  const shade=ctx.createLinearGradient(0,h*0.28,0,h);shade.addColorStop(0,'rgba(3,8,15,0.08)');shade.addColorStop(0.48,'rgba(3,8,15,0.48)');shade.addColorStop(1,'rgba(3,8,15,0.96)');ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#9fd6d0';ctx.font='700 30px Arial';ctx.fillText('ANUBIS FINDS  /  SHOPEE AFFILIATE',72,112);
+  ctx.fillStyle='#ffffff';ctx.font='900 76px Arial';ctx.textBaseline='top';
+  const words=scenes[index].headline.split(' ');let line='',y=1230;for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>930){ctx.fillText(line,72,y);line=word;y+=94;}else line=test;}if(line)ctx.fillText(line,72,y);
+  ctx.fillStyle='#e4efee';ctx.font='400 38px Arial';ctx.fillText(scenes[index].sub.slice(0,48),72,y+112);
+  ctx.fillStyle='#ffffff';ctx.globalAlpha=0.8;ctx.font='600 27px Arial';ctx.fillText('Check the live listing for current price and variants.',72,1760);ctx.globalAlpha=1;
+  ctx.fillStyle='#a8ded6';ctx.fillRect(72,1830,936,5);ctx.fillStyle='rgba(255,255,255,.45)';ctx.fillRect(72,1830,936*((index+progress)/4),5);
+  ctx.fillStyle='#ffffff';ctx.font='600 24px Arial';ctx.fillText('Affiliate link · I may earn from qualifying purchases.',72,1880);
+ };
+ recorder.start(1000);
+ const started=performance.now();
+ await new Promise<void>((resolve,reject)=>{
+  const frame=(now:number)=>{const elapsed=now-started;const scene=Math.min(3,Math.floor(elapsed/5000));draw(scene,(elapsed%5000)/5000);if(elapsed>=20000){resolve();return;}requestAnimationFrame(frame);};
+  requestAnimationFrame(frame);
+ });
+ recorder.stop();
+ const blob=await finished;stream.getTracks().forEach(track=>track.stop());
+ if(blob.size<10000)throw new Error('The rendered video was unexpectedly small. Try again in a desktop browser.');
+ return blob;
+}
+
 export default function AffiliateStudio(){
  const [items,setItems]=useState<AffiliateDraft[]>([]);
  const [title,setTitle]=useState(starterTitle);
@@ -29,6 +82,8 @@ export default function AffiliateStudio(){
  const [generating,setGenerating]=useState<string|null>(null);
  const [note,setNote]=useState('Add a product listing to start your affiliate content queue.');
  const [filter,setFilter]=useState<'all'|'draft'|'approved'>('all');
+ const [rendering,setRendering]=useState<string|null>(null);
+ const [videos,setVideos]=useState<Record<string,{url:string;type:string;name:string}>>({});
 
  const load=useCallback(async()=>{
   if(!supabase)return;
@@ -64,6 +119,16 @@ export default function AffiliateStudio(){
   finally{setGenerating(null);}
  };
 
+ const renderVideo=async(item:AffiliateDraft)=>{
+  if(rendering)return;setRendering(item.id);setNote('Rendering a 20-second vertical video locally in this browser…');
+  try{
+   const blob=await renderAffiliateClip(item);const url=URL.createObjectURL(blob);const ext=blob.type.includes('mp4')?'mp4':'webm';
+   const name=(item.product_title||'affiliate-video').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-20s.'+ext;
+   setVideos(current=>{if(current[item.id])URL.revokeObjectURL(current[item.id].url);return {...current,[item.id]:{url,type:blob.type,name}};});
+   setNote('Video rendered locally. Preview it below and save the file when ready.');
+  }catch(e){setNote(e instanceof Error?e.message:'Video rendering failed.');}
+  finally{setRendering(null);}
+ };
  const setStatus=async(item:AffiliateDraft,status:'approved'|'rejected')=>{
   if(!supabase)return;
   const {data,error}=await supabase.from('affiliate_content').update({status}).eq('id',item.id).select().single();
@@ -80,8 +145,8 @@ export default function AffiliateStudio(){
 
  const visible=items.filter(item=>filter==='all'||item.status===filter);
  return <section className="affiliate-page">
-  <div className="affiliate-intro"><div><span className="eyebrow">ANUBIS · CREATOR WORKSPACE</span><h2>Affiliate <em>studio.</em></h2><p>Turn product listings into reviewed short-video content packages. Groq writes the creative; your publishing approval stays in your hands.</p></div><div className="affiliate-target"><b>7</b><span>DAILY TARGET</span><small>Capacity target · not yet benchmarked</small></div></div>
-  <div className="affiliate-stats"><div><small>PRODUCTS IN QUEUE</small><b>{items.length}</b></div><div><small>NEED REVIEW</small><b>{items.filter(x=>x.status==='draft').length}</b></div><div><small>APPROVED</small><b>{items.filter(x=>x.status==='approved').length}</b></div><div><small>RENDER ENGINE</small><b>Next phase</b></div></div>
+  <div className="affiliate-intro"><div><span className="eyebrow">ANUBIS · CREATOR WORKSPACE</span><h2>Affiliate <em>studio.</em></h2><p>Groq writes the creative; this device renders a vertical product clip. You review and publish manually.</p></div><div className="affiliate-target"><b>7</b><span>DAILY TARGET</span><small>Capacity target · not yet benchmarked</small></div></div>
+  <div className="affiliate-stats"><div><small>PRODUCTS IN QUEUE</small><b>{items.length}</b></div><div><small>NEED REVIEW</small><b>{items.filter(x=>x.status==='draft').length}</b></div><div><small>APPROVED</small><b>{items.filter(x=>x.status==='approved').length}</b></div><div><small>RENDER ENGINE</small><b>Local render</b></div></div>
   <div className="affiliate-grid">
    <div className="card affiliate-form-card"><div className="cardhead"><b><Plus size={15}/> ADD PRODUCT</b><Link2 size={17}/></div>
     <label>Product title<input className="compactinput" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Product name"/></label>
@@ -99,11 +164,12 @@ export default function AffiliateStudio(){
       <div className="affiliate-item-top"><div><span className={'affiliate-status '+item.status}>{item.status==='approved'?'APPROVED':item.status==='rejected'?'REVISION':'DRAFT'}</span><h3>{item.product_title}</h3><small>{item.price_text||'Price not supplied'} · {new Date(item.created_at).toLocaleDateString()}</small></div><button className="affiliate-icon-button" onClick={()=>void remove(item)} title="Delete draft"><Trash2 size={15}/></button></div>
       <div className="affiliate-links"><a href={item.product_url} target="_blank" rel="noreferrer">Listing <ExternalLink size={12}/></a><a href={item.affiliate_url} target="_blank" rel="noreferrer">Affiliate link <ExternalLink size={12}/></a></div>
       {item.script?<details className="affiliate-script" open><summary>Video script and creative direction</summary><pre>{item.script}</pre>{item.caption&&<div className="affiliate-caption"><b>CAPTION</b><p>{item.caption}</p></div>}</details>:<p className="affiliate-empty">No script yet. Generate a product-specific creative package with Groq.</p>}
-      <div className="affiliate-item-actions"><button className="affiliate-generate" onClick={()=>void generate(item)} disabled={!!generating}>{generating===item.id?<LoaderCircle size={14} className="affiliate-spin"/>:<Sparkles size={14}/>} {item.script?'Regenerate with Groq':'Generate with Groq'}</button>{item.script&&<button className="affiliate-export" onClick={()=>downloadKit(item)}><ArrowDownToLine size={14}/> Export kit</button>}{item.status!=='approved'&&item.script&&<button className="affiliate-approve" onClick={()=>void setStatus(item,'approved')}><Check size={14}/> Approve</button>}</div>
+      {videos[item.id]&&<div className="affiliate-video-result"><video controls playsInline src={videos[item.id].url}/><a className="affiliate-export" href={videos[item.id].url} download={videos[item.id].name}><ArrowDownToLine size={14}/> Save {videos[item.id].name}</a><small>20-second silent MP4/WebM · rendered on this device</small></div>}
+      <div className="affiliate-item-actions"><button className="affiliate-generate" onClick={()=>void generate(item)} disabled={!!generating}>{generating===item.id?<LoaderCircle size={14} className="affiliate-spin"/>:<Sparkles size={14}/>} {item.script?'Regenerate with Groq':'Generate with Groq'}</button>{item.script&&<button className="affiliate-export" onClick={()=>void renderVideo(item)} disabled={!!rendering}>{rendering===item.id?<LoaderCircle size={14} className="affiliate-spin"/>:<Clapperboard size={14}/>} {rendering===item.id?'Rendering…':'Render video'}</button>}{item.script&&<button className="affiliate-export" onClick={()=>downloadKit(item)}><ArrowDownToLine size={14}/> Export kit</button>}{item.status!=='approved'&&item.script&&<button className="affiliate-approve" onClick={()=>void setStatus(item,'approved')}><Check size={14}/> Approve</button>}</div>
     </article>):<div className="affiliate-empty-state"><Clapperboard size={30}/><b>Your production queue is ready.</b><span>Add a Shopee product on the left, then let Groq write its first video package.</span></div>}
    </div>
   </div>
   <div className="affiliate-footer-note">{note}</div>
-  <div className="affiliate-roadmap"><b>Production stages</b><span className="done">01 · Product intake</span><span className="done">02 · Groq script + caption</span><span className="done">03 · Review + approval</span><span>04 · HyperFrames / FFmpeg MP4 renderer</span><span>05 · iPhone review + manual publishing</span></div>
+  <div className="affiliate-roadmap"><b>Production stages</b><span className="done">01 · Product intake</span><span className="done">02 · Groq script + caption</span><span className="done">03 · Review + approval</span><span className="done">04 · Local 20s MP4/WebM renderer</span><span>05 · iPhone review + manual publishing</span></div>
  </section>;
 }
