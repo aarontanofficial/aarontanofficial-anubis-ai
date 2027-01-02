@@ -469,6 +469,11 @@ export default function App(){
  const [ahbaNote,setAhbaNote]=useState('Report connection not checked yet.');
  const [remoteCode,setRemoteCode]=useState('');
  const [remoteNote,setRemoteNote]=useState('No remote PC paired yet');
+ const [previewEnabled,setPreviewEnabled]=useState(false);
+ const [previewFrame,setPreviewFrame]=useState('');
+ const [previewUpdatedAt,setPreviewUpdatedAt]=useState('');
+ const [previewNote,setPreviewNote]=useState('Preview is off');
+ const [previewExpanded,setPreviewExpanded]=useState(true);
  const [remoteBusy,setRemoteBusy]=useState(false);
  const [remoteConfirmation,setRemoteConfirmation]=useState<{command:{type:string;app?:string;site?:string;query?:string};label:string}|null>(null);
  const [filePath,setFilePath]=useState('Downloads');
@@ -569,9 +574,52 @@ export default function App(){
   const devices=(data?.devices??[]) as RemoteDevice[];
   setRemoteDevices(devices);
   setRemoteCommands((data?.commands??[]) as RemoteCommand[]);
+  const activeDevice=devices.find(d=>!d.revoked_at);
+  if(activeDevice){
+   const {data:preview,error:previewError}=await supabase.functions.invoke('anubis-remote-preview',{body:{action:'get',device_id:activeDevice.id}});
+   if(!previewError&&!preview?.error){setPreviewEnabled(Boolean(preview.enabled));setPreviewFrame(preview.enabled?String(preview.frame??''):'');setPreviewUpdatedAt(preview.enabled?String(preview.updated_at??''):'');setPreviewNote(preview.enabled?'Waiting for the Windows desktop frame…':'Preview is off');}
+  }else{setPreviewEnabled(false);setPreviewFrame('');setPreviewUpdatedAt('');setPreviewNote('Pair a Windows PC to use preview');}
   if(devices.some(d=>!d.revoked_at))setRemoteNote('Remote relay ready · '+devices.filter(d=>!d.revoked_at).length+' paired device(s)');
   else setRemoteNote('No remote PC paired yet');
  };
+ const controlRemotePreview=async(enabled:boolean)=>{
+  if(!supabase||remoteBusy)return;
+  const device=remoteDevices.find(d=>!d.revoked_at);
+  if(!device){setPreviewNote('Pair your Windows PC first.');return;}
+  setRemoteBusy(true);
+  try{
+   const {data,error}=await supabase.functions.invoke('anubis-remote-preview',{body:{action:enabled?'start':'stop',device_id:device.id}});
+   if(error)throw error;if(data?.error)throw new Error(data.error);
+   setPreviewEnabled(enabled);setPreviewFrame('');setPreviewUpdatedAt('');setPreviewExpanded(true);
+   setPreviewNote(enabled?'Preview enabled · waiting for ANUBIS Desktop…':'Preview stopped.');
+  }catch(e){setPreviewNote(e instanceof Error?e.message:'Could not change preview state.');}
+  finally{setRemoteBusy(false);}
+ };
+ useEffect(()=>{
+  if(!previewEnabled||!supabase)return;
+  let active=true,requestBusy=false;
+  const refresh=async()=>{
+   if(requestBusy)return;
+   const device=remoteDevices.find(d=>!d.revoked_at);
+   if(!device)return;
+   requestBusy=true;
+   try{
+    const {data,error}=await supabase.functions.invoke('anubis-remote-preview',{body:{action:'get',device_id:device.id}});
+    if(active&&!error&&!data?.error){
+     if(!data.enabled){setPreviewEnabled(false);setPreviewFrame('');setPreviewUpdatedAt('');setPreviewNote('Preview stopped.');}
+     else if(data.frame&&data.updated_at!==previewUpdatedAt){
+      setPreviewFrame(String(data.frame));setPreviewUpdatedAt(String(data.updated_at));
+      const age=Date.now()-new Date(data.updated_at).getTime();
+      setPreviewNote(age>10000?'Desktop preview is delayed. Check ANUBIS Desktop.':'Live · view-only');
+     }else if(!data.frame){setPreviewNote('Waiting for ANUBIS Desktop to send the first frame…');}
+    }
+   }catch{if(active)setPreviewNote('Preview connection interrupted. Reconnecting…');}
+   finally{requestBusy=false;}
+  };
+  void refresh();
+  const timer=window.setInterval(()=>{void refresh();},2200);
+  return()=>{active=false;window.clearInterval(timer);};
+ },[previewEnabled,remoteDevices,previewUpdatedAt]);
  const generateRemotePairing=async()=>{
   if(!supabase||remoteBusy)return;
   setRemoteBusy(true);setRemoteNote('');
@@ -656,7 +704,7 @@ export default function App(){
  useEffect(()=>{
   if(!supabase)return;
   supabase.auth.getSession().then(({data})=>{setAuthUser(data.session?.user??null);if(data.session)loadWorkspace();else setStatus('Signed out');});
-  const {data}=supabase.auth.onAuthStateChange((_e,s)=>{setAuthUser(s?.user??null);if(s){window.setTimeout(()=>{void loadWorkspace();},0);}else{setStatus('Signed out');setProjects([]);setReminders([]);setActions([]);setRemoteDevices([]);setRemoteCommands([]);setMessages(starter);}});
+  const {data}=supabase.auth.onAuthStateChange((_e,s)=>{setAuthUser(s?.user??null);if(s){window.setTimeout(()=>{void loadWorkspace();},0);}else{setStatus('Signed out');setProjects([]);setReminders([]);setActions([]);setRemoteDevices([]);setRemoteCommands([]);setPreviewEnabled(false);setPreviewFrame('');setPreviewUpdatedAt('');setMessages(starter);}});
   const remoteTimer=window.setInterval(()=>{void loadRemote();},7000);
   return ()=>{data.subscription.unsubscribe();window.clearInterval(remoteTimer);};
  },[]);
@@ -1395,8 +1443,10 @@ const addActionRequest=async()=>{
  
  <div className="card" id="projects-card"><div className="cardhead"><b>PROJECT INTELLIGENCE</b><Github size={16}/></div><p className="hint">Discover repositories automatically or add one manually. Discovery uses your server-side GitHub token.</p><input className="compactinput" value={repoUrl} onChange={e=>setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo"/><button className="wideaction" onClick={addProject} disabled={projectBusy||!repoUrl.trim()}><Plus size={14}/>{projectBusy?'Connecting…':'Connect repository'}</button><button className="wideaction discoveraction" onClick={discoverRepositories} disabled={discovering}><RefreshCw size={14}/>{discovering?'Discovering repositories…':'Discover all GitHub repositories'}</button>{discoveryNote&&<small className="formnote">{discoveryNote}</small>}{projectNote&&<small className="formnote">{projectNote}</small>}{projects.slice(0,5).map(p=><div className="projectitem" key={p.id}><div><b>{p.name}</b><small>{p.description||p.source_type+' project'}</small></div><div className="project-manage-actions">{p.repository_url&&<a href={p.repository_url} target="_blank" rel="noreferrer" aria-label="Open repository"><ExternalLink size={14}/></a>}<button className="textaction project-remove" onClick={()=>void removeProject(p)} disabled={projectBusy}>Remove</button></div></div>)}{projects.length>5&&<small className="hint">+{projects.length-5} more registered · manage all in Projects</small>}</div>
  <div className="card" id="passkey-card"><div className="cardhead"><b>PASSKEY & FACE ID</b><Fingerprint size={16}/></div><p className="hint">Register a device passkey for passwordless sign-in. On iPhone, iOS may verify with Face ID, Touch ID or the device passcode. Your biometric data stays with Apple and is never sent to ANUBIS.</p><div className="projectitem"><div><b>{authUser?.email||'Signed-in account'}</b><small>{authUser?'Passkey registration available for this verified account.':'Sign in first to register a passkey.'}</small></div></div><button className="wideaction" onClick={registerPasskey} disabled={!authUser||passkeyBusy}><Fingerprint size={14}/>{passkeyBusy?'Waiting for device verification…':'Register this device passkey'}</button>{passkeyNote&&<small className="formnote">{passkeyNote}</small>}<small className="hint">Passkey sign-in is experimental in Supabase and requires the relying-party domain and origin to be enabled in Authentication settings.</small></div><div className="card" id="remote-card"><div className="cardhead"><b>REMOTE DESKTOP CONTROL</b><Radio size={16}/></div>
- <p className="hint">Pair your Windows laptop once. Say “Open my SKY Facebook posting chat” to open the saved ChatGPT conversation, or ask to open the Content Tracker. Remote control supports approved app/site launches and scoped file management. It does not type into ChatGPT or inspect private tracker content. No router port forwarding is required.</p>
+ <p className="hint">Pair your Windows laptop once. Launch approved apps and sites, manage scoped personal files, or start a view-only live screen preview when you need to check what is happening. Screen capture remains off until you explicitly start it.</p>
  <small className="formnote">{remoteNote}</small>
+ <button className="wideaction" onClick={()=>void controlRemotePreview(true)} disabled={remoteBusy||!remoteDevices.some(d=>!d.revoked_at)}><Radio size={14}/>{previewEnabled?'Restart live PC preview':'Start live PC preview'}</button>
+ <small className="hint">{previewEnabled?previewNote:'The preview appears in a small floating window while active. It is view-only.'}</small>
  <a className="wideaction" href="https://github.com/aarontanofficial/aarontanofficial-anubis-ai/actions/workflows/windows-agent.yml" target="_blank" rel="noreferrer">Get Windows agent build <ExternalLink size={14}/></a>
  {remoteDevices.filter(d=>!d.revoked_at).map(d=><div className="projectitem" key={d.id}><div><b>{d.device_name}</b><small>{d.last_seen_at?'Last heartbeat '+new Date(d.last_seen_at).toLocaleString():'Waiting for first connection'}{d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()>=35000?' · No heartbeat: shutdown, sleep, network loss or stopped agent are indistinguishable.':''}</small></div><span className="pending">{d.last_seen_at&&Date.now()-new Date(d.last_seen_at).getTime()<35000?'ONLINE':'OFFLINE'}</span><button className="textaction" onClick={()=>revokeRemote(d.id)} disabled={remoteBusy}>Revoke</button></div>)}
  {remoteCode&&<div className="paircode"><small>ONE-TIME PAIRING CODE · EXPIRES IN 10 MINUTES</small><code>{remoteCode}</code><button className="wideaction" onClick={()=>{void navigator.clipboard?.writeText(remoteCode);setRemoteNote('Pairing code copied. Run the pairing command on your Windows laptop.');}}>Copy pairing code</button><p>On the laptop, open the folder containing ANUBIS-Agent.exe and run:</p><code className="paircommand">.\ANUBIS-Agent.exe --pair {remoteCode}</code></div>}
@@ -1427,7 +1477,7 @@ const addActionRequest=async()=>{
   <small className="hint">Use full paths for files on other drives, such as D:\\Projects\\report.pdf. Relative paths such as Downloads and Documents are supported. Delete uses the Windows Recycle Bin, not permanent deletion. Every queued action requires your approval.</small>
  </div>
  <div className="remotehistory">{remoteCommands.slice(0,5).map(cmd=><div className="projectitem" key={cmd.id}><div><b>{cmd.command.query?'YouTube · '+cmd.command.query:(cmd.command.app??cmd.command.site??cmd.command.type)}</b><small>{new Date(cmd.created_at).toLocaleString()}{cmd.result?.message?' · '+cmd.result.message:''}</small></div><span className="pending">{cmd.status.toUpperCase()}</span></div>)}</div>
- <small className="hint">The agent supports approved app/site launches plus scoped file inspection and management in personal folders and detected drives. It cannot run arbitrary PowerShell, access protected Windows/application folders, or view the laptop desktop screen. The laptop must be powered on, awake, connected, and the agent must remain running.</small>
+ <small className="hint">The agent supports approved app/site launches plus scoped file inspection and management in personal folders and detected drives. It cannot run arbitrary PowerShell or access protected Windows/application folders. Live preview requires ANUBIS Desktop to remain open on Windows; it sends only the latest compressed frame while preview is enabled, and stopping preview clears that frame.</small>
  </div>
  <div className="card" id="reminders-card"><div className="cardhead"><b>REMINDERS</b><CalendarClock size={16}/></div><input className="compactinput" value={reminderTitle} onChange={e=>setReminderTitle(e.target.value)} placeholder="Reminder title"/><input className="compactinput" type="datetime-local" value={reminderDue} onChange={e=>setReminderDue(e.target.value)}/><button className="wideaction" onClick={addReminder} disabled={reminderBusy||!reminderTitle.trim()}><Plus size={14}/>{reminderBusy?'Saving…':'Save reminder'}</button>{reminderNote&&<small className="formnote">{reminderNote}</small>}{reminders.slice(0,4).map(r=><div className="projectitem" key={r.id}><div><b>{r.title}</b><small>{r.due_at?new Date(r.due_at).toLocaleString():'No due date'}</small></div><span className="pending">{r.recurrence}</span></div>)}{!reminders.length&&<p className="hint">No active reminders yet. Saved reminders are stored in your private workspace; scheduled push delivery is not enabled yet.</p>}</div>
  <div className="card" id="snap-wake-card"><div className="cardhead"><b>FINGER-SNAP WAKE</b><AudioLines size={16}/></div><p className="hint">Separate from Continuous Conversation. Enable this to wake ANUBIS from the idle dashboard with one sharp finger snap. Keep the PWA open, Talk closed, and the screen awake. Audio is analysed locally and is not uploaded or recorded.</p><div className="projectitem"><div><b>Single finger-snap wake</b><small>{snapWakeNote}</small></div><button className="textaction" onClick={toggleSnapWake}>{snapWakeEnabled?'Turn off':'Enable'}</button></div><small className="hint">Enable this separately from Continuous Conversation. Wait until the status says “Microphone active · listening for one finger snap”, then snap once while Talk is closed. If Talk is already open, use its microphone control instead. iPhone may suspend microphone analysis when locked or backgrounded.</small></div><div className="card" id="wake-card"><div className="cardhead"><b>HANDS-FREE WAKE WORD</b><AudioLines size={16}/></div><p className="hint">Experimental wake phrase for browsers that expose continuous speech recognition. Say “Hey, ANUBIS” to open voice input. iPhone Safari availability depends on iOS/browser support; if unavailable, use finger-snap wake or tap-to-talk.</p><div className="projectitem"><div><b>Wake word detection</b><small>{wakeNote}</small></div><button className="textaction" onClick={toggleWakeActivation}>{wakeEnabled?'Disable':'Enable'}</button></div><small className="hint">Requires the PWA to remain in the foreground with the screen awake. iOS may suspend microphone and speech recognition in the background or when locked; this is not an always-on Siri replacement.</small></div><div className="card" id="browser-card"><div className="cardhead"><b>BROWSER & DEVICE COMPATIBILITY</b><Settings2 size={16}/></div><p className="hint">{browserStatus}</p><div className="projectitem"><div><b>Secure context</b><small>{window.isSecureContext?'HTTPS / secure context available':'HTTPS required for microphone access'}</small></div></div><div className="projectitem"><div><b>Speech recognition</b><small>{((window as any).SpeechRecognition||(window as any).webkitSpeechRecognition)?'Available in this browser':'Not exposed by this browser'}</small></div></div><div className="projectitem"><div><b>Speech synthesis</b><small>{'speechSynthesis' in window?'Available':'Not available'}</small></div></div><small className="hint">On iPhone, finger-snap wake and tap-to-record are available while ANUBIS is open. Background wake-word listening is not reliable. Keep ANUBIS open and the screen awake.</small></div><div className="card" id="continuous-card"><div className="cardhead"><b>CONTINUOUS CONVERSATION</b><AudioLines size={16}/></div><p className="hint">Keeps an active Talk session going after ANUBIS replies. This does not detect finger snaps or wake ANUBIS from the dashboard. On iPhone, the next recording can start automatically, but you must tap Stop recording after each turn.</p><div className="projectitem"><div><b>Hands-free conversation</b><small>{continuousVoice?'Enabled · listen again after each reply':'Disabled · one command per activation'}</small></div><button className="textaction" onClick={toggleContinuousConversation}>{continuousVoice?'Disable':'Enable'}</button></div></div><div className="card" id="voice-card"><div className="cardhead"><b>ANUBIS VOICE · LOCAL NEURAL</b><Volume2 size={16}/></div><p className="hint">The ANUBIS website can use Pocket TTS running locally on this same PC through the ANUBIS Desktop companion. Paul is primary; Charles is backup. Local speech consumes no ElevenLabs credits. If the companion is unavailable, ANUBIS keeps the response in text instead of silently charging cloud voice usage or switching to device speech.</p><div className="projectitem"><div><b>Speech engine</b><small>{getSpeechVoiceLabel()}</small></div></div><div className="projectitem"><div><b>Web companion</b><small>{localVoiceConnection}</small></div><button className="textaction" onClick={checkLocalVoiceCompanion}>Check</button></div><small className="formnote">{voiceNote}</small><button className="wideaction" onClick={previewButlerVoice} disabled={!voice}><Volume2 size={14}/> Preview ANUBIS voice</button><small className="hint">No device-native speech fallback. If neural generation is unavailable, ANUBIS keeps the answer in text.</small></div> <div className="card" id="quick-card"><div className="cardhead"><b>QUICK COMMANDS</b><Zap size={16}/></div>{['Prepare a report across my projects','Show my latest GitHub activity','What tasks need my attention?','Summarize my current development work'].map((s,i)=><button className="quick" key={i} onClick={()=>send(s)}><span>{s}</span><ArrowUp size={14}/></button>)}</div>
@@ -1437,7 +1487,12 @@ const addActionRequest=async()=>{
  <section className="belowgrid"><div className="card" id="actions-card"><div className="cardhead"><b>ACTION CENTER</b><Command size={16}/></div><input className="compactinput" value={actionSummary} onChange={e=>setActionSummary(e.target.value)} placeholder="Describe a change to queue for review"/><select className="compactinput" value={actionRisk} onChange={e=>setActionRisk(e.target.value)}><option value="routine">Routine</option><option value="sensitive">Sensitive</option><option value="high_impact">High impact</option></select><button className="wideaction" onClick={addActionRequest} disabled={actionBusy||!actionSummary.trim()}><Plus size={14}/>{actionBusy?'Queueing…':'Queue for review'}</button>{actionNote&&<small className="formnote">{actionNote}</small>}{actions.length?actions.map(a=><div className="projectitem" key={a.id}><div><b>{a.summary}</b><small>{a.risk_level} · {new Date(a.created_at).toLocaleString()}</small></div><span className="pending">{a.status}</span></div>):<p className="hint">No queued actions. Requests are recorded for review only; this release does not execute write actions.</p>}</div><div className="card" id="roadmap-card"><div className="cardhead"><b>ROADMAP STATUS</b><Radio size={16}/></div><div className="roadmapline"><Check size={14}/> Core, authentication and Groq chat</div><div className="roadmapline"><Check size={14}/> Project registry and read-only GitHub integration layer</div><div className="roadmapline"><Check size={14}/> Persistent conversation and reminders storage</div><div className="roadmapline pendingline">In progress · Approval executor, voice polish and Windows agent</div></div></section>
  </>}
  </main></div>
- <button className="anubis-camera-launch" onClick={()=>void openCamera()} title="Open camera"><Camera size={17}/><span>VISION</span></button>
+ {previewEnabled&&<div className="anubis-remote-preview-float" role="region" aria-label="Live PC preview">
+   <header><div><span>ANUBIS · REMOTE DESKTOP</span><b>LIVE PC PREVIEW</b></div><div className="anubis-remote-preview-actions"><button onClick={()=>setPreviewExpanded(v=>!v)} aria-label={previewExpanded?'Minimize preview':'Expand preview'}><ChevronDown size={16}/></button><button onClick={()=>void controlRemotePreview(false)} aria-label="Stop preview" disabled={remoteBusy}><X size={16}/></button></div></header>
+   {previewExpanded&&<div className="anubis-remote-preview-screen">{previewFrame?<img src={'data:image/jpeg;base64,'+previewFrame} alt="Latest Windows desktop preview"/>:<div className="anubis-remote-preview-wait"><Radio size={24}/><b>Waiting for desktop…</b><span>{previewNote}</span></div>}</div>}
+   <footer><span>{previewUpdatedAt?'Updated '+new Date(previewUpdatedAt).toLocaleTimeString():previewNote}</span><button onClick={()=>void controlRemotePreview(false)} disabled={remoteBusy}>Stop preview</button></footer>
+  </div>}
+  <button className="anubis-camera-launch" onClick={()=>void openCamera()} title="Open camera"><Camera size={17}/><span>VISION</span></button>
   {cameraOpen&&<div className="anubis-camera-overlay" role="dialog" aria-modal="true" aria-label="ANUBIS camera">
    <section className="anubis-camera-panel">
     <header><div><span className="anubis-camera-kicker"><i/> LOCAL CAMERA</span><h2>ANUBIS Vision</h2></div><button onClick={closeCamera} aria-label="Close camera"><X size={19}/></button></header>
