@@ -189,7 +189,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "revoke_device") {
     const deviceId = String(body.device_id ?? "");
-    const { data, error } = await admin.from("anubis_remote_devices").update({ revoked_at: new Date().toISOString() })
+    const { data, error } = await admin.from("anubis_remote_devices").update({ revoked_at: new Date().toISOString(), preview_enabled: false, preview_frame: null, preview_updated_at: null, preview_viewer_seen_at: null })
       .eq("id", deviceId).eq("owner_id", ownerId).is("revoked_at", null).select("id").maybeSingle();
     if (error || !data) return json({ error: "Device not found or already revoked." }, 404);
     await admin.from("anubis_remote_commands").update({ status: "cancelled", completed_at: new Date().toISOString() })
