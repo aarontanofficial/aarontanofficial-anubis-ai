@@ -20,6 +20,7 @@ let previewDeviceToken = '';
 let previewPublisherTimer = null;
 let previewPublishBusy = false;
 let previewLastFrameHash = '';
+let floatingPreviewWindow = null;
 async function remotePreviewRequest(action, extra = {}) {
   const response = await fetch(REMOTE_PREVIEW_URL, {
     method: 'POST',
@@ -31,12 +32,31 @@ async function remotePreviewRequest(action, extra = {}) {
   if (!response.ok) throw new Error(payload.error || 'Preview service returned HTTP ' + response.status);
   return payload;
 }
+function readPreviewDeviceToken() {
+  if (previewDeviceToken) return previewDeviceToken;
+  try {
+    const configPath = path.join(app.getPath('appData'), 'ANUBIS', 'remote-device.json');
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (/^[a-f0-9]{64}$/.test(config.device_token || '')) previewDeviceToken = config.device_token;
+  } catch {}
+  return previewDeviceToken;
+}
 async function publishDesktopPreviewFrame() {
-  if (!previewDeviceToken || previewPublishBusy) return;
+  if (previewPublishBusy || (!readPreviewDeviceToken() && (!floatingPreviewWindow || floatingPreviewWindow.isDestroyed()))) return;
   previewPublishBusy = true;
   try {
-    const status = await remotePreviewRequest('status');
-    if (!status.preview_enabled) { previewLastFrameHash = ''; return; }
+    let remoteEnabled = false;
+    if (previewDeviceToken) {
+      try {
+        const status = await remotePreviewRequest('status');
+        remoteEnabled = status.preview_enabled === true;
+        if (!remoteEnabled) previewLastFrameHash = '';
+      } catch (error) {
+        console.warn('[ANUBIS screen preview] Remote status unavailable:', error.message);
+      }
+    }
+    const localWindow = floatingPreviewWindow && !floatingPreviewWindow.isDestroyed() ? floatingPreviewWindow : null;
+    if (!remoteEnabled && !localWindow) return;
     const sources = await desktopCapturer.getSources({
       types: ['screen'], thumbnailSize: { width: 640, height: 360 }, fetchWindowIcons: false
     });
@@ -44,10 +64,15 @@ async function publishDesktopPreviewFrame() {
     if (!source || !source.thumbnail || source.thumbnail.isEmpty()) return;
     const jpeg = source.thumbnail.toJPEG(48);
     if (!jpeg.length || jpeg.length > 180000) return;
-    const frameHash = crypto.createHash('sha256').update(jpeg).digest('hex');
-    if (frameHash === previewLastFrameHash) return;
-    const result = await remotePreviewRequest('frame', { frame: jpeg.toString('base64') });
-    if (result.uploaded) previewLastFrameHash = frameHash;
+    const frame = jpeg.toString('base64');
+    if (localWindow) localWindow.webContents.send('anubis:preview-frame', frame);
+    if (remoteEnabled) {
+      const frameHash = crypto.createHash('sha256').update(jpeg).digest('hex');
+      if (frameHash !== previewLastFrameHash) {
+        const result = await remotePreviewRequest('frame', { frame });
+        if (result.uploaded) previewLastFrameHash = frameHash;
+      }
+    }
   } catch (error) {
     console.warn('[ANUBIS screen preview] Preview publisher unavailable:', error.message);
   } finally {
@@ -56,14 +81,33 @@ async function publishDesktopPreviewFrame() {
 }
 function startDesktopPreviewPublisher() {
   if (process.platform !== 'win32' || previewPublisherTimer) return;
-  const configPath = path.join(app.getPath('appData'), 'ANUBIS', 'remote-device.json');
-  try {
-    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    if (!/^[a-f0-9]{64}$/.test(config.device_token || '')) return;
-    previewDeviceToken = config.device_token;
-  } catch { return; }
   void publishDesktopPreviewFrame();
   previewPublisherTimer = setInterval(() => { void publishDesktopPreviewFrame(); }, 2500);
+}
+function openFloatingPreviewWindow() {
+  if (process.platform !== 'win32') throw new Error('The floating preview is available on Windows only.');
+  if (floatingPreviewWindow && !floatingPreviewWindow.isDestroyed()) {
+    if (floatingPreviewWindow.isMinimized()) floatingPreviewWindow.restore();
+    floatingPreviewWindow.show(); floatingPreviewWindow.focus();
+    return { opened: true, existing: true };
+  }
+  floatingPreviewWindow = new BrowserWindow({
+    width: 440, height: 300, minWidth: 300, minHeight: 210,
+    frame: false, transparent: false, resizable: true, movable: true,
+    alwaysOnTop: true, skipTaskbar: false, show: false,
+    backgroundColor: '#08131b', title: 'ANUBIS Floating PC Preview',
+    webPreferences: {
+      preload: path.join(__dirname, 'remote-preview-preload.cjs'),
+      nodeIntegration: false, contextIsolation: true, sandbox: true
+    }
+  });
+  floatingPreviewWindow.setAlwaysOnTop(true, 'floating');
+  floatingPreviewWindow.setContentProtection(true);
+  floatingPreviewWindow.once('ready-to-show', () => floatingPreviewWindow && floatingPreviewWindow.show());
+  floatingPreviewWindow.on('closed', () => { floatingPreviewWindow = null; });
+  void floatingPreviewWindow.loadFile(path.join(__dirname, 'remote-preview.html'));
+  void publishDesktopPreviewFrame();
+  return { opened: true, existing: false };
 }
 async function checkForDesktopUpdate() {
   if (process.platform !== 'win32') return;
@@ -374,6 +418,19 @@ if (!hasSingleInstanceLock) {
   });
   app.on('open-url', (event, url) => { event.preventDefault(); handleDeepLink(url); });
   ipcMain.on('anubis:retry', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(APP_URL); });
+  ipcMain.handle('anubis:open-floating-preview', (event) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Floating preview request rejected.');
+    const senderUrl = event.senderFrame?.url || '';
+    try { if (new URL(senderUrl).origin !== APP_ORIGIN) throw new Error(); }
+    catch { throw new Error('Floating preview request origin was rejected.'); }
+    return openFloatingPreviewWindow();
+  });
+  ipcMain.on('anubis:close-floating-preview', (event) => {
+    if (floatingPreviewWindow && !floatingPreviewWindow.isDestroyed() && event.sender === floatingPreviewWindow.webContents) floatingPreviewWindow.close();
+  });
+  ipcMain.on('anubis:minimize-floating-preview', (event) => {
+    if (floatingPreviewWindow && !floatingPreviewWindow.isDestroyed() && event.sender === floatingPreviewWindow.webContents) floatingPreviewWindow.minimize();
+  });
   function websitePartitionFor(origin) {
     const digest = crypto.createHash('sha256').update(origin.toLowerCase()).digest('hex').slice(0, 24);
     return 'persist:anubis-website-' + digest;
