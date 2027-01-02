@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Inbox, ArrowUp, Camera, CameraOff, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, Globe, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Plus, Radio, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
+import { Inbox, ArrowUp, Camera, CameraOff, AudioLines, BrainCircuit, CalendarClock, Check, ChevronDown, CircleHelp, Command, ExternalLink, FileText, Fingerprint, Github, Globe, LayoutDashboard, ListTodo, LockKeyhole, Menu, MessageSquare, Mic, MicOff, Monitor, Plus, Radio, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, X, VolumeX, Zap } from 'lucide-react';
 import { supabase, isConfigured, hasMagicLinkCallback } from './lib/supabase';
 import * as THREE from 'three';
 import MorningBrief from './MorningBrief';
