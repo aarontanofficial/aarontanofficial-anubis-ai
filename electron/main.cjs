@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, shell, session, ipcMain, globalShortcut } = require('electron');
+const { app, BrowserWindow, shell, session, ipcMain, globalShortcut, desktopCapturer } = require('electron');
 const http = require('node:http');
 const net = require('node:net');
 const fs = require('node:fs');
@@ -14,6 +14,57 @@ const RELEASES_API = 'https://api.github.com/repos/aarontanofficial/aarontanoffi
 const RELEASE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 let releaseCheckTimer = null;
 let lastNotifiedRelease = null;
+const REMOTE_PREVIEW_URL = 'https://rebbskllhdyuolbqpety.supabase.co/functions/v1/anubis-remote-preview';
+const REMOTE_PREVIEW_API_KEY = 'sb_publishable_14J0kXlUa2jGjNgQpCu0CA_-6nFgORQ';
+let previewDeviceToken = '';
+let previewPublisherTimer = null;
+let previewPublishBusy = false;
+let previewLastFrameHash = '';
+async function remotePreviewRequest(action, extra = {}) {
+  const response = await fetch(REMOTE_PREVIEW_URL, {
+    method: 'POST',
+    headers: { 'Content-Type':'application/json', 'apikey':REMOTE_PREVIEW_API_KEY, 'x-anubis-device-token':previewDeviceToken },
+    body: JSON.stringify({ action, ...extra }),
+    signal: AbortSignal.timeout(8000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || 'Preview service returned HTTP ' + response.status);
+  return payload;
+}
+async function publishDesktopPreviewFrame() {
+  if (!previewDeviceToken || previewPublishBusy) return;
+  previewPublishBusy = true;
+  try {
+    const status = await remotePreviewRequest('status');
+    if (!status.preview_enabled) { previewLastFrameHash = ''; return; }
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'], thumbnailSize: { width: 640, height: 360 }, fetchWindowIcons: false
+    });
+    const source = sources[0];
+    if (!source || !source.thumbnail || source.thumbnail.isEmpty()) return;
+    const jpeg = source.thumbnail.toJPEG(48);
+    if (!jpeg.length || jpeg.length > 180000) return;
+    const frameHash = crypto.createHash('sha256').update(jpeg).digest('hex');
+    if (frameHash === previewLastFrameHash) return;
+    const result = await remotePreviewRequest('frame', { frame: jpeg.toString('base64') });
+    if (result.uploaded) previewLastFrameHash = frameHash;
+  } catch (error) {
+    console.warn('[ANUBIS screen preview] Preview publisher unavailable:', error.message);
+  } finally {
+    previewPublishBusy = false;
+  }
+}
+function startDesktopPreviewPublisher() {
+  if (process.platform !== 'win32' || previewPublisherTimer) return;
+  const configPath = path.join(app.getPath('appData'), 'ANUBIS', 'remote-device.json');
+  try {
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (!/^[a-f0-9]{64}$/.test(config.device_token || '')) return;
+    previewDeviceToken = config.device_token;
+  } catch { return; }
+  void publishDesktopPreviewFrame();
+  previewPublisherTimer = setInterval(() => { void publishDesktopPreviewFrame(); }, 2500);
+}
 async function checkForDesktopUpdate() {
   if (process.platform !== 'win32') return;
   try {
@@ -582,6 +633,7 @@ if (!hasSingleInstanceLock) {
   }
   app.whenReady().then(() => {
     startLocalTtsCompanion();
+    startDesktopPreviewPublisher();
     // Check once at launch, then every 15 minutes while ANUBIS is running.
     setTimeout(() => { void checkForDesktopUpdate(); }, 12000);
     releaseCheckTimer = setInterval(() => { void checkForDesktopUpdate(); }, RELEASE_CHECK_INTERVAL_MS);
@@ -615,6 +667,6 @@ if (!hasSingleInstanceLock) {
     if (!voiceShortcutRegistered) console.warn('[ANUBIS] Voice shortcut Ctrl+Shift+Space could not be registered.');
   });
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-  app.on('before-quit', () => { if (releaseCheckTimer) clearInterval(releaseCheckTimer); globalShortcut.unregisterAll(); quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); if (computerAgentProcess && !computerAgentProcess.killed) { try { computerAgentProcess.kill(); } catch {} computerAgentProcess = null; } });
+  app.on('before-quit', () => { if (releaseCheckTimer) clearInterval(releaseCheckTimer); if (previewPublisherTimer) clearInterval(previewPublisherTimer); previewDeviceToken = ''; globalShortcut.unregisterAll(); quitting = true; if (localTtsServer) localTtsServer.close(); stopManagedPocketTts(); if (computerAgentProcess && !computerAgentProcess.killed) { try { computerAgentProcess.kill(); } catch {} computerAgentProcess = null; } });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin' || quitting) app.quit(); });
 }
