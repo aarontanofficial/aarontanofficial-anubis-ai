@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('anubisDesktop', Object.freeze({
   onVoiceShortcut: (callback) => { const listener = () => callback(); ipcRenderer.on('anubis:voice-shortcut', listener); return () => ipcRenderer.removeListener('anubis:voice-shortcut', listener); },
   getComputerStatus: () => ipcRenderer.invoke('anubis:computer-status'),
   pairComputer: (code) => ipcRenderer.invoke('anubis:pair-computer', code),
-  closeComputerSetup: () => ipcRenderer.send('anubis:close-computer-setup')
+  closeComputerSetup: () => ipcRenderer.send('anubis:close-computer-setup'),
+  openFloatingPreview: () => ipcRenderer.invoke('anubis:open-floating-preview')
 }));
