@@ -46,9 +46,15 @@ Deno.serve(async (req: Request) => {
     const deviceToken = req.headers.get("x-anubis-device-token") ?? "";
     if (!/^[a-f0-9]{64}$/.test(deviceToken)) return json({ error: "Device authentication required." }, 401);
     const { data: device, error } = await admin.from("anubis_remote_devices")
-      .select("id,device_name,preview_enabled").eq("token_hash", await hash(deviceToken))
+      .select("id,device_name,preview_enabled,preview_viewer_seen_at").eq("token_hash", await hash(deviceToken))
       .is("revoked_at", null).maybeSingle();
     if (error || !device) return json({ error: "This device is not paired or has been revoked." }, 401);
+    if (device.preview_enabled && (!device.preview_viewer_seen_at || Date.now() - new Date(device.preview_viewer_seen_at).getTime() > 12000)) {
+      await admin.from("anubis_remote_devices").update({
+        preview_enabled: false, preview_frame: null, preview_updated_at: null, preview_viewer_seen_at: null
+      }).eq("id", device.id);
+      return json({ preview_enabled: false });
+    }
     if (action === "status") return json({ preview_enabled: device.preview_enabled === true });
 
     if (!device.preview_enabled) return json({ error: "Preview has not been enabled by the owner." }, 403);
@@ -74,14 +80,16 @@ Deno.serve(async (req: Request) => {
   const deviceId = String(body.device_id ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(deviceId)) return json({ error: "Choose a paired Windows PC." }, 400);
   const { data: device, error: deviceError } = await admin.from("anubis_remote_devices")
-    .select("id,device_name,preview_enabled,preview_frame,preview_updated_at")
+    .select("id,device_name,preview_enabled,preview_frame,preview_updated_at,preview_viewer_seen_at")
     .eq("id", deviceId).eq("owner_id", ownerId).is("revoked_at", null).maybeSingle();
   if (deviceError || !device) return json({ error: "Paired Windows PC not found or revoked." }, 404);
 
   if (action === "start" || action === "stop") {
     const enabled = action === "start";
+    const now = new Date().toISOString();
     const { error } = await admin.from("anubis_remote_devices").update({
-      preview_enabled: enabled, preview_frame: null, preview_updated_at: null
+      preview_enabled: enabled, preview_frame: null, preview_updated_at: null,
+      preview_viewer_seen_at: enabled ? now : null
     }).eq("id", device.id).eq("owner_id", ownerId);
     if (error) return json({ error: "Could not change screen preview state." }, 500);
     await admin.from("audit_events").insert({
@@ -93,6 +101,10 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "get") {
+    if (device.preview_enabled) {
+      await admin.from("anubis_remote_devices").update({ preview_viewer_seen_at: new Date().toISOString() })
+        .eq("id", device.id).eq("owner_id", ownerId).eq("preview_enabled", true);
+    }
     return json({
       enabled: device.preview_enabled === true,
       frame: device.preview_enabled ? device.preview_frame : null,
