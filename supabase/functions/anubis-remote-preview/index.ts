@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
 
   const userId = async () => {
     const auth = req.headers.get("Authorization") ?? "";
-    const match = auth.match(/^Bearer\\s+(.+)$/i);
+    const match = auth.match(/^Bearer\s+(.+)$/i);
     if (!match) return null;
     const client = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await client.auth.getUser(match[1]);
