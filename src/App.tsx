@@ -567,16 +567,16 @@ export default function App(){
   }finally{setAhbaLoading(false);}
  };
  const loadRemote=async()=>{
-  if(!supabase)return;
-  const {data:{session}}=await supabase.auth.getSession();if(!session)return;
-  const {data,error}=await supabase.functions.invoke('anubis-remote',{body:{action:'list'}});
+  const client=supabase;if(!client)return;
+  const {data:{session}}=await client.auth.getSession();if(!session)return;
+  const {data,error}=await client.functions.invoke('anubis-remote',{body:{action:'list'}});
   if(error||data?.error){setRemoteNote(data?.error||'Remote status unavailable.');return;}
   const devices=(data?.devices??[]) as RemoteDevice[];
   setRemoteDevices(devices);
   setRemoteCommands((data?.commands??[]) as RemoteCommand[]);
   const activeDevice=devices.find(d=>!d.revoked_at);
   if(activeDevice){
-   const {data:preview,error:previewError}=await supabase.functions.invoke('anubis-remote-preview',{body:{action:'get',device_id:activeDevice.id}});
+   const {data:preview,error:previewError}=await client.functions.invoke('anubis-remote-preview',{body:{action:'get',device_id:activeDevice.id}});
    if(!previewError&&!preview?.error){setPreviewEnabled(Boolean(preview.enabled));setPreviewFrame(preview.enabled?String(preview.frame??''):'');setPreviewUpdatedAt(preview.enabled?String(preview.updated_at??''):'');setPreviewNote(preview.enabled?'Waiting for the Windows desktop frame…':'Preview is off');}
   }else{setPreviewEnabled(false);setPreviewFrame('');setPreviewUpdatedAt('');setPreviewNote('Pair a Windows PC to use preview');}
   if(devices.some(d=>!d.revoked_at))setRemoteNote('Remote relay ready · '+devices.filter(d=>!d.revoked_at).length+' paired device(s)');
@@ -596,7 +596,8 @@ export default function App(){
   finally{setRemoteBusy(false);}
  };
  useEffect(()=>{
-  if(!previewEnabled||!supabase)return;
+  if(!previewEnabled)return;
+  const client=supabase;if(!client)return;
   let active=true,requestBusy=false;
   const refresh=async()=>{
    if(requestBusy)return;
@@ -604,7 +605,7 @@ export default function App(){
    if(!device)return;
    requestBusy=true;
    try{
-    const {data,error}=await supabase.functions.invoke('anubis-remote-preview',{body:{action:'get',device_id:device.id}});
+    const {data,error}=await client.functions.invoke('anubis-remote-preview',{body:{action:'get',device_id:device.id}});
     if(active&&!error&&!data?.error){
      if(!data.enabled){setPreviewEnabled(false);setPreviewFrame('');setPreviewUpdatedAt('');setPreviewNote('Preview stopped.');}
      else if(data.frame&&data.updated_at!==previewUpdatedAt){
